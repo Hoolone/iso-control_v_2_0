@@ -1,1645 +1,321 @@
 <!DOCTYPE html>
-<html lang="uk">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
-    <title>Формування вибірки з партії – ISO 2859-1 PRO</title>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js">
-    </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
-    </script>
-    <script src="https://unpkg.com/html5-qrcode">
-    </script>
-    <style>
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #f5f7fb; margin: 0; padding: 16px; color: #1e293b; }
-        .container { max-width: 800px; margin: 0 auto; }
-        .card { background: white; border-radius: 24px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.07); }
-        h1 { font-size: 1.95rem; margin: 0 0 8px; font-weight: 700; }
-        .sub { color: #64748b; font-size: 0.95rem; margin-bottom: 20px; border-left: 4px solid #3b82f6; padding-left: 14px; }
-        label { font-weight: 600; display: block; margin: 18px 0 8px; font-size: 0.95rem; }
-        input, select, button, textarea, .fake-file { width: 100%; padding: 14px 16px; font-size: 1.02rem; border-radius: 16px; border: 1px solid #e2e8f0; background: white; }
-        input:focus, select:focus, textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59,130,246,0.15); }
-        button { background: #3b82f6; color: white; font-weight: 600; border: none; cursor: pointer; padding: 15px; margin-top: 10px; border-radius: 16px; font-size: 1.02rem; transition: 0.2s; }
-        button:active { transform: scale(0.97); }
-        button.secondary { background: #f1f5f9; color: #1e293b; }
-        button.danger { background: #ef4444; }
-        button.success { background: #10b981; }
-        .mode-badge { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 40px; padding: 8px 20px; font-size: 0.9rem; font-weight: 700; margin-bottom: 16px; }
-        .sample-window { border: 2px solid #e2e8f0; border-radius: 20px; overflow: hidden; margin-top: 16px; background: #fafcff; }
-        .sample-header { background: #f1f5f9; padding: 12px 18px; font-weight: 600; color: #334155; border-bottom: 1px solid #e2e8f0; }
-        .sample-body { max-height: 420px; overflow-y: auto; padding: 10px; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-        th { background: #f8fafc; font-weight: 600; position: sticky; top: 0; z-index: 10; }
-        .defect-card { background: #f8fafc; border-radius: 20px; padding: 20px; margin: 24px 0 16px 0; }
-        .defect-type { font-weight: 700; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 3px solid; font-size: 1.05rem; }
-        .critical { border-color: #ef4444; color: #b91c1c; }
-        .major { border-color: #f59e0b; color: #b45309; }
-        .minor { border-color: #3b82f6; color: #1e40af; }
-        .result-box { background: #f8fafc; border-radius: 20px; padding: 20px; margin-top: 16px; font-size: 1.05rem; line-height: 1.75; }
-        .note { font-size: 0.85rem; color: #64748b; margin-top: 6px; line-height: 1.5; }
-        .flex-row { display: flex; gap: 12px; flex-wrap: wrap; }
-        .flex-row button { flex: 1; min-width: 140px; }
-        .aql-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-        .operator-buttons { display: flex; gap: 12px; margin-top: 24px; justify-content: center; }
-        .operator-buttons button { flex: 1; font-size: 1.1rem; padding: 16px; border-radius: 20px; }
-        .history-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
-        .history-table th, .history-table td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
-        .history-table th { background: #f1f5f9; }
-        .stage-indicator { background: #fef3c7; padding: 8px 16px; border-radius: 12px; margin: 12px 0; font-weight: 600; color: #92400e; }
-        .hidden { display: none; }
-        .act-form label { margin-top: 10px; }
-        .act-form input, .act-form textarea { margin-bottom: 8px; }
-        #actLogoPreview img { max-height: 60px; max-width: 200px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px; }
-        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 30px; font-weight: 600; z-index: 999; animation: fadeInOut 2.5s ease forwards; }
-        @keyframes fadeInOut { 0% { opacity: 0; transform: translateX(-50%) translateY(20px); } 15% { opacity: 1; transform: translateX(-50%) translateY(0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
-        .seed-wrapper { display: flex; gap: 8px; align-items: center; }
-        .seed-wrapper input { flex: 1; }
-        .seed-wrapper button { flex: 0 0 auto; margin-top: 0; width: auto; padding: 14px 24px; }
-        .format-settings { background: #f8fafc; border-radius: 16px; padding: 16px; margin-top: 16px; }
-        .format-settings h4 { margin: 0 0 12px 0; font-size: 1rem; }
-        .format-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        .format-row label { margin: 0; flex: 1; font-weight: normal; }
-        .format-row input { width: auto; flex: 1; }
-        .warning { color: #d97706; background: #fef3c7; border-left: 4px solid #f59e0b; padding: 8px 12px; margin: 8px 0; border-radius: 8px; }
-        .error { color: #dc2626; background: #fee2e2; border-left: 4px solid #ef4444; padding: 8px 12px; margin: 8px 0; border-radius: 8px; }
-        .act-buttons { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-        .act-buttons button { flex: 1; min-width: 160px; }
-        .act-section { margin-top: 24px; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; background: #fafcff; }
-        .act-section h4 { margin: 0 0 12px 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
-    </style>
-</head>
-<body>
-<div class="container">
-    <div class="card">
-        <h1>📊 Формування вибірки з партії</h1>
-        <div class="sub">Контроль якості з розподілом дефектів Critical / Major / Minor (ISO 2859-1 PRO)</div>
-        <div id="modeDisplay" class="mode-badge">Режим: нормальний</div>
-        <label>🆔 Ідентифікатор партії</label>
-        <input type="text" id="lotIdentifier" value="25/3/F/41/">
-        <label>📦 Обсяг партії (N)</label>
-        <input type="number" id="lotSize" value="1000" min="2">
-        <label>🎯 AQL за типом дефекту</label>
-        <div class="aql-group">
-            <div><label style="font-size:0.9rem; margin:8px 0 4px;">Critical</label><select id="aqlCritical"><option value="0">0%</option><option value="0.65" selected>0.65%</option></select></div>
-            <div><label style="font-size:0.9rem; margin:8px 0 4px;">Major</label><select id="aqlMajor"><option value="0.65">0.65%</option><option value="1.0" selected>1.0%</option><option value="1.5">1.5%</option><option value="2.5">2.5%</option></select></div>
-            <div><label style="font-size:0.9rem; margin:8px 0 4px;">Minor</label><select id="aqlMinor"><option value="1.5">1.5%</option><option value="2.5" selected>2.5%</option><option value="4.0">4.0%</option></select></div>
-        </div>
-        <div class="flex-row">
-            <div style="flex:1"><label>🔢 Рівень контролю</label><select id="inspectionLevel"><option value="I">I</option><option value="II" selected>II</option><option value="III">III</option></select></div>
-            <div style="flex:1"><label>📐 Тип плану</label><select id="planType"><option value="single">Single</option><option value="double">Double</option></select></div>
-        </div>
-        <label>📂 Файл партії (CSV, XLSX, XLS)</label>
-        <div style="position:relative;">
-            <div class="fake-file" id="fileNameDisplay" style="padding:14px 16px; background:#f8fafc; color:#64748b;">Файл не вибрано</div>
-            <input type="file" id="csvFile" accept=".csv, .xlsx, .xls" style="position:absolute; opacity:0; top:0; left:0; height:100%; cursor:pointer;">
-        </div>
-        <div class="note" id="autoNote">Після вибору файлу обсяг партії визначиться автоматично</div>
-        <label>🌱 Seed</label>
-        <div class="seed-wrapper">
-            <input type="text" id="seed" value="">
-            <button id="copySeedBtn" class="secondary" style="margin-top:0;">📋 Копіювати</button>
-        </div>
-        <div class="flex-row" style="margin-top:20px;">
-            <button id="generateBtn">🎲 Сформувати вибірку</button>
-            <button id="clearFormBtn" class="secondary">🗑 Очистити</button>
-        </div>
-    </div>
+<html lang="uk"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Формування вибірки з партії ЗВТ</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;background:#f5f7fb;color:#1e293b;max-width:800px;margin:auto;padding:12px}
+section{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;overflow-x:auto}
+label{display:block;font-weight:600;margin-top:10px}
+input,select,button{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;background:#fff}
+button{background:#3b82f6;color:#fff;border:0;margin-top:8px;font-weight:600;cursor:pointer}
+input[type=checkbox]{width:auto}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #e2e8f0;padding:6px;text-align:left}
+.scroll{max-height:400px;overflow:auto}.hidden{display:none}.bad{color:#b91c1c;font-weight:700}.ok{color:#047857;font-weight:700}
+</style></head><body>
+<section><h2>📊 Формування вибірки</h2>
+<label>Ідентифікатор партії<input id="lot" value="25/3/F/41/"></label>
+<label>Файл партії (CSV, XLSX, XLS)<input type="file" id="file" accept=".csv,.xlsx,.xls"></label>
+<label>Обсяг партії N<input type="number" id="N" value="1000" min="2"></label>
+<label>Підстава відбору<select id="basis"><option value="tr">Технічний регламент (постанова КМУ № 94)</option><option value="std">Стандарт ДСТУ ISO 2859-1</option></select></label>
+<div id="trOpts"><label>Модуль оцінки відповідності<select id="module"><option value="F">Модуль F (додаток 3, пп. 33–37)</option><option value="F1">Модуль F1 (додаток 3, пп. 48–52)</option></select></label>
+<p><small>Дозволені процедури для конкретної групи ЗВТ перевірте в додатку 1 регламенту.</small></p></div>
+<div id="isoOpts" class="hidden"><div class="row"><label>AQL Critical<select id="a0"><option value="0">0 (Ac=0)</option><option selected>0.65</option></select></label>
+<label>AQL Major<select id="a1"><option>0.65</option><option selected>1.0</option><option>1.5</option><option>2.5</option></select></label>
+<label>AQL Minor<select id="a2"><option>1.5</option><option selected>2.5</option><option>4.0</option></select></label></div>
+<div class="row"><label>Рівень<select id="level"><option>I</option><option selected>II</option><option>III</option></select></label>
+<label>План<select id="ptype"><option value="1">Одноступеневий</option><option value="2">Двоступеневий</option></select></label></div></div>
+<label>Seed<input id="seed"></label>
+<label><input type="checkbox" id="resub"> Повторне подання партії (не враховується у правилах переходу)</label>
+<button id="gen">🎲 Сформувати вибірку</button><div id="info"></div></section>
 
-    <div id="planCard" class="card hidden">
-        <h3>📋 План контролю</h3>
-        <div id="planDetails" style="font-size:1.05rem; line-height:1.7; margin-bottom:20px;"></div>
-        <h3 style="margin:28px 0 12px 0;">📋 Вибрана вибірка</h3>
-        <div class="sample-window">
-            <div class="sample-header" id="sampleHeader">Попередній перегляд вибірки — прокручуйте вниз</div>
-            <div class="sample-body" id="sampleBody"></div>
-        </div>
-        <div class="flex-row" style="margin-top:24px;">
-            <button id="downloadCsvRandomBtn" class="secondary">CSV (випадковий)</button>
-            <button id="downloadCsvSortedBtn" class="secondary">CSV (відсортований)</button>
-        </div>
-        <div class="flex-row">
-            <button id="downloadExcelRandomBtn" class="secondary">Excel (випадковий)</button>
-            <button id="downloadExcelSortedBtn" class="secondary">Excel (відсортований)</button>
-        </div>
-    </div>
+<section id="work" class="hidden"><h3>План і вибірка</h3><div id="plan"></div><div class="scroll" id="sample"></div>
+<div class="row"><button data-x="csv,0">CSV</button><button data-x="csv,1">CSV (сорт.)</button><button data-x="xlsx,0">Excel</button><button data-x="xlsx,1">Excel (сорт.)</button></div>
+<h3>Результат інспекції (кількість невідповідних одиниць)</h3>
+<label id="trBox">Заводські номери невідповідних одиниць (кожен з нового рядка; порожньо — немає)<textarea id="failed" rows="4" style="width:100%"></textarea></label>
+<div class="row" id="isoRes"><label>Critical<input type="number" id="d0" min="0" value="0"></label><label>Major<input type="number" id="d1" min="0" value="0"></label><label>Minor<input type="number" id="d2" min="0" value="0"></label></div>
+<div class="row hidden" id="st2"><label>Critical (2-га)<input type="number" id="e0" min="0" value="0"></label><label>Major (2-га)<input type="number" id="e1" min="0" value="0"></label><label>Minor (2-га)<input type="number" id="e2" min="0" value="0"></label></div>
+<button id="analyze">🔍 Аналізувати</button><div id="res"></div>
+<p id="hint"><small>Critical: небезпека для людей або повна непрацездатність. Major: порушення метрологічних характеристик чи функцій. Minor: косметичні дефекти, маркування.</small></p>
+<h3>Перевірка вибірки</h3><input type="file" id="vfile" accept=".csv,.xlsx,.xls"><div id="vres"></div>
+<div class="row"><label>Обрізати з початку<input type="number" id="trimS" min="0" value="0"></label><label>з кінця<input type="number" id="trimE" min="0" value="0"></label></div>
+<button id="scan">📷 Сканер (увімк./вимк.)</button><div id="reader"></div></section>
 
-    <div id="verifyCard" class="card hidden">
-        <h3>🔎 Перевірка вибірки (seed‑відтворення)</h3>
-        <p class="note">Завантажте файл вибірки (CSV або Excel) для порівняння з еталоном, який відновлюється за seed.</p>
-        <label>📂 Файл вибірки</label>
-        <div style="position:relative;">
-            <div class="fake-file" id="verifyFileNameDisplay" style="padding:14px 16px; background:#f8fafc; color:#64748b;">Файл не вибрано</div>
-            <input type="file" id="verifyCsvFile" accept=".csv, .xlsx, .xls" style="position:absolute; opacity:0; top:0; left:0; height:100%; cursor:pointer;">
-        </div>
-        <button id="verifyBtn" class="secondary" style="margin-top:16px;">✅ Перевірити вибірку</button>
-        <div id="verifyResult" class="result-box" style="margin-top:16px;"></div>
+<section><h3>Журнал</h3><div id="hist"></div><button id="pdf">📑 Звіт (друк / PDF)</button><button id="clear">Очистити журнал</button></section>
 
-        <div class="format-settings">
-            <h4>⚙️ Налаштування сканування QR-коду</h4>
-            <div class="format-row">
-                <label>Обрізати з початку (символів):</label>
-                <input type="number" id="trimStart" min="0" value="0" step="1">
-            </div>
-            <div class="format-row">
-                <label>Обрізати з кінця (символів):</label>
-                <input type="number" id="trimEnd" min="0" value="0" step="1">
-            </div>
-            <div class="flex-row" style="margin-top: 12px;">
-                <button id="testTrimBtn" class="secondary" style="margin-top:0;">🔧 Тест формату</button>
-                <button id="saveTrimBtn" class="secondary" style="margin-top:0;">💾 Зберегти налаштування</button>
-            </div>
-            <div id="testTrimResult" class="note" style="margin-top: 8px;"></div>
-        </div>
-
-        <div id="scanner-container" style="display: none; margin-top: 16px;">
-            <div id="reader" style="width: 100%; border-radius: 16px; overflow: hidden;"></div>
-        </div>
-        <div class="flex-row" style="margin-top: 16px;">
-            <button id="startScannerBtn" class="secondary">📷 Увімкнути сканер</button>
-            <button id="stopScannerBtn" class="danger hidden">🚫 Вимкнути сканер</button>
-        </div>
-    </div>
-
-    <div id="decisionCard" class="card hidden">
-        <h3>🔍 Результат інспекції</h3>
-        <div id="stage1Inputs">
-            <label>Кількість критичних дефектів (d Critical)</label>
-            <input type="number" id="defectsCritical" value="0" min="0">
-            <label>Кількість значних дефектів (d Major)</label>
-            <input type="number" id="defectsMajor" value="0" min="0">
-            <label>Кількість незначних дефектів (d Minor)</label>
-            <input type="number" id="defectsMinor" value="0" min="0">
-        </div>
-        <div id="stage2Inputs" style="display: none;">
-            <div class="stage-indicator">⚠️ Потрібна друга вибірка — вкажіть дефекти у другій вибірці</div>
-            <label>Друга вибірка — Критичні дефекти</label>
-            <input type="number" id="defectsCritical2" value="0" min="0">
-            <label>Друга вибірка — Значні дефекти</label>
-            <input type="number" id="defectsMajor2" value="0" min="0">
-            <label>Друга вибірка — Незначні дефекти</label>
-            <input type="number" id="defectsMinor2" value="0" min="0">
-        </div>
-        <button id="analyzeBtn">🔍 Аналізувати дефекти</button>
-        <div id="decisionResult" class="result-box"></div>
-        <h3 style="margin:32px 0 16px 0;">📝 Типові невідповідності для лічильників електроенергії</h3>
-        <div class="defect-card"><div class="defect-type critical">Критичні дефекти (Critical)</div><ul style="margin: 8px 0 0 20px; padding:0; line-height:1.8;"><li>Електричний пробій, ризик ураження струмом або пожежі</li><li>Повна несправність лічильника (не рахує зовсім)</li><li>Порушення ізоляції, неправильне заземлення</li><li>Невідповідність схеми підключення, що несе загрозу безпеці</li></ul></div>
-        <div class="defect-card"><div class="defect-type major">Значні дефекти (Major)</div><ul style="margin: 8px 0 0 20px; padding:0; line-height:1.8;"><li>Порушення класу точності (перевищення допустимих похибок)</li><li>Збій комунікації (для smart-лічильників)</li><li>Несправність дисплея, індикації або внутрішнього годинника</li><li>Порушення герметичності корпусу, пошкодження пломб</li></ul></div>
-        <div class="defect-card"><div class="defect-type minor">Незначні дефекти (Minor)</div><ul style="margin: 8px 0 0 20px; padding:0; line-height:1.8;"><li>Дрібні подряпини, потертості або дефекти корпусу</li><li>Невеликі недоліки маркування, наклейок або штрих-коду</li><li>Косметичні дефекти, що не впливають на роботу приладу</li></ul></div>
-    </div>
-
-    <div id="historyCard" class="card">
-        <h3>📜 Журнал аудиту (останні 10 записів)</h3>
-        <div id="historyList">Історія порожня</div>
-        <button id="clearHistoryBtn" class="danger" style="margin-top:16px;">🗑 Очистити історію</button>
-    </div>
-
-    <div class="card" id="actParamsCard">
-        <h3>📝 Параметри актів</h3>
-        <div class="flex-row" style="margin-bottom: 16px;">
-            <button id="exportActSettingsBtn" class="secondary">💾 Експортувати налаштування</button>
-            <button id="importActSettingsBtn" class="secondary">📂 Імпортувати налаштування</button>
-            <input type="file" id="importActFile" accept=".json" style="display: none;">
-        </div>
-        <div class="act-form">
-            <!-- Загальні поля -->
-            <label>Логотип</label>
-            <input type="file" id="actLogo" accept="image/*">
-            <div id="actLogoPreview" style="margin-top:8px;"></div>
-            <label>Номер акта (відбору/надання)</label>
-            <input type="text" id="actNumber" value="25/3/F/41/">
-            <label>Дата акта</label>
-            <input type="date" id="actDate">
-            <label>Рішення від (дата)</label>
-            <input type="date" id="decisionDate">
-            <label>Рішення №</label>
-            <input type="text" id="decisionNumber" placeholder="номер рішення">
-            <label>Назва ЗВТ</label>
-            <input type="text" id="actDeviceName" value="Лічильник електричної енергії ">
-            <label>Тип ЗВТ</label>
-            <input type="text" id="actDeviceType" value="Meter Type">
-            <label>Версія ПЗ</label>
-            <input type="text" id="actModification" value=" v.1">
-            <label>Назва підприємства</label>
-            <input type="text" id="actCompany" value="ТОВ « » ">
-            <label>Адреса підприємства</label>
-            <input type="text" id="actAddress" value="вул. , буд. , м. Київ, індекс">
-            <label>ПІБ представника ООВ (родовий відмінок)</label>
-            <input type="text" id="actInspector" value="Горощенко О.О.">
-            <label>Посада представника ООВ (родовий відмінок)</label>
-            <input type="text" id="actInspectorPos" value="молодшим науковим співробітником">
-            <label>ПІБ представника заявника (родовий відмінок)</label>
-            <input type="text" id="actApplicant" value="П.І.Б.">
-            <label>Посада представника заявника (родовий відмінок)</label>
-            <input type="text" id="actApplicantPos" value="фахівця з якості">
-            <label>ПІБ підписанта ООВ (якщо відрізняється)</label>
-            <input type="text" id="signatoryOov" value="Горощенко О.О." placeholder="Прізвище та ініціали">
-            <label>ПІБ підписанта заявника (якщо відрізняється)</label>
-            <input type="text" id="signatoryApplicant" value="П.І.Б." placeholder="Прізвище та ініціали">
-            <label>Місце випробувань</label>
-            <input type="text" id="actTestLocation" value="ТОВ « », вул. , буд. , м. Київ, індекс">
-            <label>Склад комісії (для акту ідентифікації)</label>
-            <input type="text" id="commissionMembers" placeholder="ПІБ членів комісії через кому" value="">
-        </div>
-
-        <!-- Додаткові поля для кожного акту -->
-        <div class="act-section">
-            <h4>📄 Акт відбору зразків</h4>
-            <label>Підстава для відбору</label>
-            <textarea id="samplingActBasis" rows="2" placeholder="наприклад, згідно з заявкою №..."></textarea>
-            <label>Умови відбору (температура, вологість)</label>
-            <input type="text" id="samplingActConditions" placeholder="t=22°C, вологість 55%">
-            <label>Зауваження</label>
-            <textarea id="samplingActNotes" rows="2" placeholder="будь-які зауваження"></textarea>
-        </div>
-        <div class="act-section">
-            <h4>📦 Акт надання зразків</h4>
-            <label>Супровідні документи</label>
-            <textarea id="provisionActDocs" rows="2" placeholder="наприклад, паспорти, сертифікати"></textarea>
-            <label>Стан упаковки</label>
-            <input type="text" id="provisionActPackaging" placeholder="неушкоджена, маркована">
-            <label>Примітки</label>
-            <textarea id="provisionActNotes" rows="2" placeholder="додаткові примітки"></textarea>
-        </div>
-        <div class="act-section">
-            <h4>🔍 Акт ідентифікації зразків</h4>
-            <label>Обладнання для ідентифікації</label>
-            <input type="text" id="identificationActEquipment" placeholder="наприклад, лупа, мікроскоп">
-            <label>Результат перевірки</label>
-            <textarea id="identificationActResult" rows="2" placeholder="опис результатів огляду"></textarea>
-            <label>Зауваження комісії</label>
-            <textarea id="identificationActNotes" rows="2" placeholder="зауваження, якщо є"></textarea>
-        </div>
-
-        <div class="act-buttons">
-            <button id="generateActBtn" class="secondary">📄 Акт відбору зразків</button>
-            <button id="generateProvisionActBtn" class="secondary">📦 Акт надання зразків</button>
-            <button id="generateIdentificationActBtn" class="secondary">🔍 Акт ідентифікації зразків</button>
-        </div>
-    </div>
-
-    <div class="card" id="reportsCard">
-        <h3>📑 Звіти</h3>
-        <button id="pdfBtn" class="secondary">📑 PDF-звіт</button>
-        <p class="note">Для формування актів використовуйте кнопки в картці «Параметри актів» вище.</p>
-    </div>
-</div>
+<section><h3>Параметри акту</h3><div id="act"></div>
+<label>Логотип<input type="file" id="logo" accept="image/*"></label>
+<div class="row"><button id="expS">Експорт налаштувань</button><label>Імпорт<input type="file" id="impS" accept=".json"></label></div>
+<button id="mkAct">📄 Акт відбору зразків</button></section>
 
 <script>
-(function(){
-    // ----------------------------- 1. КЕШ DOM -----------------------------
-    const DOM = {
-        lotSize: document.getElementById('lotSize'),
-        lotIdentifier: document.getElementById('lotIdentifier'),
-        inspectionLevel: document.getElementById('inspectionLevel'),
-        planType: document.getElementById('planType'),
-        aqlCritical: document.getElementById('aqlCritical'),
-        aqlMajor: document.getElementById('aqlMajor'),
-        aqlMinor: document.getElementById('aqlMinor'),
-        seed: document.getElementById('seed'),
-        planDetails: document.getElementById('planDetails'),
-        sampleBody: document.getElementById('sampleBody'),
-        sampleHeader: document.getElementById('sampleHeader'),
-        decisionResult: document.getElementById('decisionResult'),
-        stage2Inputs: document.getElementById('stage2Inputs'),
-        verifyResult: document.getElementById('verifyResult'),
-        modeDisplay: document.getElementById('modeDisplay'),
-        historyList: document.getElementById('historyList'),
-        defectsCritical: document.getElementById('defectsCritical'),
-        defectsMajor: document.getElementById('defectsMajor'),
-        defectsMinor: document.getElementById('defectsMinor'),
-        defectsCritical2: document.getElementById('defectsCritical2'),
-        defectsMajor2: document.getElementById('defectsMajor2'),
-        defectsMinor2: document.getElementById('defectsMinor2'),
-        actDate: document.getElementById('actDate'),
-        decisionDate: document.getElementById('decisionDate'),
-        decisionNumber: document.getElementById('decisionNumber'),
-        signatoryOov: document.getElementById('signatoryOov'),
-        signatoryApplicant: document.getElementById('signatoryApplicant'),
-        actCompany: document.getElementById('actCompany'),
-        actAddress: document.getElementById('actAddress'),
-        actInspector: document.getElementById('actInspector'),
-        actInspectorPos: document.getElementById('actInspectorPos'),
-        actApplicant: document.getElementById('actApplicant'),
-        actApplicantPos: document.getElementById('actApplicantPos'),
-        actDeviceType: document.getElementById('actDeviceType'),
-        actDeviceName: document.getElementById('actDeviceName'),
-        actModification: document.getElementById('actModification'),
-        actTestLocation: document.getElementById('actTestLocation'),
-        actNumber: document.getElementById('actNumber'),
-        actLogoPreview: document.getElementById('actLogoPreview'),
-        fileNameDisplay: document.getElementById('fileNameDisplay'),
-        autoNote: document.getElementById('autoNote'),
-        verifyFileNameDisplay: document.getElementById('verifyFileNameDisplay'),
-        trimStart: document.getElementById('trimStart'),
-        trimEnd: document.getElementById('trimEnd'),
-        testTrimResult: document.getElementById('testTrimResult'),
-        commissionMembers: document.getElementById('commissionMembers'),
-        // Нові поля для актів
-        samplingActBasis: document.getElementById('samplingActBasis'),
-        samplingActConditions: document.getElementById('samplingActConditions'),
-        samplingActNotes: document.getElementById('samplingActNotes'),
-        provisionActDocs: document.getElementById('provisionActDocs'),
-        provisionActPackaging: document.getElementById('provisionActPackaging'),
-        provisionActNotes: document.getElementById('provisionActNotes'),
-        identificationActEquipment: document.getElementById('identificationActEquipment'),
-        identificationActResult: document.getElementById('identificationActResult'),
-        identificationActNotes: document.getElementById('identificationActNotes')
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Не вдалося зберегти дані в браузері')}}};
+const NAMES=['Critical','Major','Minor'], SEV={normal:'нормальний',tight:'посилений'};
+
+/* ISO 2859-1:1999: коди та головні таблиці 2-A, 2-B, 3-A, 3-B */
+const CODES='ABCDEFGHJKLMNPQR', SIZES=[2,3,5,8,13,20,32,50,80,125,200,315,500,800,1250,2000];
+const LOTS=[8,15,25,50,90,150,280,500,1200,3200,10000,35000,150000,500000,Infinity];
+const LV={I:'AABCCDEFGHJKLMN',II:'ABCDEFGHJKLMNPQ',III:'BCDEFGHJKLMNPQR'};
+const ZERO={'0.65':5,'1.0':4,'1.5':3,'2.5':2,'4.0':1};
+const S1={normal:[1,2,3,5,7,10,14,21],tight:[1,2,3,5,8,12,18]};
+const S2={normal:['0,2,1,2','0,3,3,4','1,3,4,5','2,5,6,7','3,6,9,10','5,9,12,13','7,11,18,19','11,16,26,27'],
+ tight:['0,2,1,2','0,3,3,4','1,3,4,5','2,5,6,7','4,7,10,11','6,10,15,16','9,14,23,24']};
+const codeFor=(N,l)=>LV[l][LOTS.findIndex(x=>N<=x)];
+function plan(N,aql,level,sev,type){
+  const zero=ZERO[aql]+(sev==='tight'?1:0), max=S1[sev].length+2;
+  let z=CODES.indexOf(codeFor(N,level))-zero;
+  z=z<=1?0:z===2?3:Math.min(z,max);
+  const i=zero+z, code=CODES[i];
+  if(z===0) return {code,n:SIZES[i],ac:0,re:1};
+  if(type===1){const ac=S1[sev][z-3];return {code,n:SIZES[i],ac,re:ac+1}}
+  const [ac,re,ac2,re2]=S2[sev][z-3].split(',').map(Number);
+  return {code,n:SIZES[i-1],n2:SIZES[i-1],ac,re,ac2,re2};
+}
+
+/* Правила переходу (п. 9.3, 9.4), окремо для кожного класу */
+let history=store.get('iso_hist_v3',[]);
+function severity(key,c){
+  let s='normal',win=[],acc=0,rej=0;
+  for(const h of history){
+    if(h.key!==key||(h.scheme&&h.scheme!=='iso')) continue;
+    if(h.resume){if(s==='stop'){s='tight';acc=rej=0}continue}
+    if(h.resub||s==='stop') continue;
+    const bad=h.bad[c];
+    if(s==='normal'){win=[...win,bad].slice(-5);if(win.filter(Boolean).length>=2){s='tight';acc=rej=0}}
+    else if(bad){acc=0;if(++rej>=5)s='stop'}
+    else if(++acc===5){s='normal';win=[]}
+  }
+  return s;
+}
+
+/* Відтворюваний випадковий порядок за seed */
+function rng(str){
+  let a=2166136261;for(const ch of str)a=Math.imul(a^ch.charCodeAt(0),16777619);
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+/* Пропорційна стратифікація: будь-який початок списку відповідає часткам модифікацій */
+function order(rows,col,seed){
+  const r=rng(seed),g=new Map();
+  rows.forEach((row,i)=>{const k=col<0?'':String(row[col]).trim();if(!g.has(k))g.set(k,[]);g.get(k).push(i)});
+  const out=[];
+  for(const list of g.values()) shuffle(list,r).forEach((i,p)=>out.push([(p+r())/list.length,i]));
+  return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+}
+
+/* Плани F/F1: WELMEC 8.10:2024, табл. 1 (ризики виробника і споживача ≤ 5 %) */
+function trPlan(N){
+  const n=N<=14?N:N<=18?14:N<=25?N-4:N<=35?22:N<=54?28:N<=99?34:N<=199?58:N<=449?82:N<=1499?86:109;
+  return {n,c:N<=99?0:N<=199?1:N<=1499?2:3};
+}
+function pAccept(N,M,n,c){
+  const lf=[0];for(let i=1;i<=N;i++)lf[i]=lf[i-1]+Math.log(i);
+  const C=(a,b)=>lf[a]-lf[b]-lf[a-b];let s=0;
+  for(let k=Math.max(0,n-(N-M));k<=Math.min(c,M,n);k++)s+=Math.exp(C(M,k)+C(N-M,n-k)-C(N,n));
+  return s;
+}
+const isTR=()=>$('basis').value==='tr';
+function mode(){$('trOpts').classList.toggle('hidden',!isTR());$('isoOpts').classList.toggle('hidden',isTR());$('isoRes').classList.toggle('hidden',isTR());$('hint').classList.toggle('hidden',isTR());$('trBox').classList.toggle('hidden',!isTR());invalidate()}
+let head=[],data=[],S=null,logo='',scanner=null,lastScan='';
+const column=(h,keys)=>{for(const k of keys){const i=h.findIndex(x=>x.toLowerCase().includes(k));if(i>=0)return i}return -1};
+const serialCol=h=>column(h,['серій','заводськ','serial','s/n','номер']);
+const table=(h,rows)=>'<table><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table>';
+async function readFile(f){
+  const buf=await f.arrayBuffer();
+  const wb=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf,{type:'array'});
+  const j=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false});
+  if(j.length<2) throw new Error('Файл порожній');
+  const h=j[0].map(x=>String(x).trim());
+  return [h,j.slice(1).filter(r=>r.some(c=>c!=='')).map(r=>h.map((_,i)=>String(r[i]??'').trim()))];
+}
+function invalidate(){S=null;$('work').classList.add('hidden')}
+
+$('file').onchange=async e=>{
+  invalidate();head=[];data=[];$('info').textContent='';
+  const f=e.target.files[0];if(!f)return;
+  try{
+    [head,data]=await readFile(f);$('N').value=data.length;
+    const t=column(head,['тип','модель','type','model']);if(t>=0&&data[0]?.[t])$('actType').value=data[0][t];
+    $('info').textContent='Одиниць у файлі: '+data.length;
+  }catch(err){alert('Помилка читання: '+err.message)}
+};
+$('basis').onchange=mode;
+['module','N','a0','a1','a2','level','ptype','seed','lot','resub'].forEach(id=>$(id).addEventListener('change',invalidate));
+
+$('gen').onclick=()=>{
+  invalidate();
+  const N=Number($('N').value),level=$('level').value,type=Number($('ptype').value),seed=$('seed').value.trim();
+  if(!Number.isInteger(N)||N<2) return alert('N має бути цілим числом ≥ 2');
+  if(!seed) return alert('Вкажіть seed');
+  if(data.length&&N!==data.length) return alert('N не збігається з кількістю рядків у файлі ('+data.length+')');
+  if(N>1e6) return alert('Завеликий обсяг партії');
+  const h=data.length?head:['ID','Serial','Модифікація'];
+  const rows=data.length?data:Array.from({length:N},(_,i)=>[String(i+1),'SN'+String(i+1).padStart(6,'0'),'Версія '+(i%3+1)]);
+  const sc=serialCol(h);
+  if(sc>=0){const seen=new Set(),dup=new Set();rows.forEach(r=>{if(r[sc]){if(seen.has(r[sc]))dup.add(r[sc]);seen.add(r[sc])}});
+    if(dup.size) return alert('Виправте дублікати серійних номерів: '+[...dup].slice(0,10).join(', '))}
+  const key=$('actCompany').value.trim()+' | '+$('actType').value.trim();
+  const col=column(h,['модиф','виконан','modif','версі']);
+  const base={scheme:isTR()?$('module').value:'iso',N,seed,key,h,rows,sc,col,order:order(rows,col,seed),id:$('lot').value.trim()||'—',resub:$('resub').checked,result:null,saved:false};
+  if(isTR()){
+    if(sc<0)return alert('У файлі не знайдено колонку заводських номерів');
+    const {n,c}=trPlan(N),a=1-pAccept(N,Math.floor(N/100),n,c),b=pAccept(N,Math.ceil(7*N/100),n,c);
+    S={...base,n,c};
+    $('plan').innerHTML=table(['N','Вибірка n','Приймальне число c','Бракувальне','Ризик виробника (1 %)','Ризик споживача (7 %)'],[[N,n,c,c+1,(a*100).toFixed(2)+' %',(b*100).toFixed(2)+' %']])
+      +'<p>Невідповідна одиниця — така, що не виконує хоча б одну вимогу; рахується один раз. Правила переходу ISO 2859-1 тут не застосовуються.</p>';
+    $('failed').value='';$('res').textContent=$('vres').textContent='';$('st2').classList.add('hidden');
+    show();$('work').classList.remove('hidden');return;
+  }
+  const sev=[0,1,2].map(c=>severity(key,c));
+  if(sev.includes('stop')){
+    $('info').innerHTML='<p class="bad">Контроль припинено (п. 9.4): 5 неприйнятих партій на посиленому контролі.</p><button id="resume">Заходи постачальника погоджено — відновити посилений</button>';
+    $('resume').onclick=()=>{history.push({key,resume:true});store.set('iso_hist_v3',history);$('info').textContent='Відновлено. Сформуйте вибірку.'};return;
+  }
+  const P=[0,1,2].map(c=>$('a'+c).value==='0'?null:plan(N,$('a'+c).value,level,sev[c],type));
+  if(!P[0]){const n=Math.max(P[1].n,P[2].n);P[0]={code:'—',n,ac:0,re:1}}
+  P.forEach(p=>{p.n=Math.min(p.n,N);if(p.n2)p.n2=Math.min(p.n2,N-p.n)});
+  S={...base,level,type,sev,P,n:Math.max(...P.map(p=>p.n)),stage:1};
+  $('plan').innerHTML=table(['Клас','Режим','Код','Перевірити одиниці №','Ac/Re','2-га вибірка №','Ac₂/Re₂'],
+    P.map((p,c)=>[NAMES[c],SEV[sev[c]],p.code,'1–'+p.n,p.ac+'/'+p.re,p.n2?(p.n+1)+'–'+(p.n+p.n2):'—',p.n2?p.ac2+'/'+p.re2:'—']))
+    +'<p>Код за таблицею 1: '+codeFor(N,level)+'. Порядок одиниць у списку випадковий, не змінюйте його під час перевірки.</p>';
+  for(const c of [0,1,2]) $('d'+c).value=$('e'+c).value=0;
+  $('st2').classList.add('hidden');$('res').textContent=$('vres').textContent='';
+  show();$('work').classList.remove('hidden');
+};
+const picked=()=>S.order.slice(0,S.n).map(i=>S.rows[i]);
+function show(){$('sample').innerHTML=table(['№',...S.h],picked().map((r,i)=>[i+1,...r]))}
+
+$('analyze').onclick=()=>{
+  if(!S||S.saved)return;
+  if(S.scheme!=='iso'){
+    const list=[...new Set($('failed').value.split(/[\n;,]+/).map(x=>x.trim()).filter(Boolean))];
+    const inSample=new Set(picked().map(r=>r[S.sc])),alien=list.filter(x=>!inSample.has(x));
+    if(alien.length)return alert('Немає у вибірці: '+alien.join(', '));
+    const no=list.length>S.c;
+    $('res').innerHTML='<p class="'+(no?'bad">❌ Партію не прийнято':'ok">✅ Партію можна прийняти')+' (невідповідних: '+list.length+', c = '+S.c+')</p><p>'
+      +(no?'Орган вживає заходів для запобігання введенню партії в обіг; за частих неприйнять може зупинити статистичну перевірку.':'Невідповідні одиниці з вибірки не вважаються такими, що пройшли перевірку.')+'</p><button id="save">Підтвердити рішення</button>';
+    $('save').onclick=()=>{
+      if(!S||S.saved)return;S.saved=true;
+      history.push({date:new Date().toISOString(),scheme:S.scheme,key:S.key,id:S.id,N:S.N,n:S.n,c:S.c,seed:S.seed,sev:[],bad:[],d:[list.length],failed:list,accepted:!no});
+      store.set('iso_hist_v3',history);renderHistory();$('save').remove();
     };
-
-    // ----------------------------- 2. ISO TABLES -----------------------------
-    const SINGLE_NORMAL = {
-        "0":   { E:[13,0,1], F:[20,0,1], G:[32,0,1], H:[50,0,1], J:[80,0,1], K:[125,0,1], L:[200,0,1], M:[315,0,1], N:[500,0,1], P:[800,0,1], Q:[1250,0,1] },
-        "0.65":{ E:[13,0,1], F:[20,0,1], G:[32,1,2], H:[50,2,3], J:[80,3,4], K:[125,5,6], L:[200,7,8], M:[315,10,11], N:[500,14,15], P:[800,21,22], Q:[1250,21,22] },
-        "1.0": { E:[13,1,2], F:[20,1,2], G:[32,2,3], H:[50,3,4], J:[80,5,6], K:[125,7,8], L:[200,10,11], M:[315,14,15], N:[500,21,22], P:[800,21,22], Q:[1250,21,22] },
-        "1.5": { E:[13,1,2], F:[20,2,3], G:[32,3,4], H:[50,5,6], J:[80,7,8], K:[125,10,11], L:[200,14,15], M:[315,21,22], N:[500,21,22], P:[800,21,22], Q:[1250,21,22] },
-        "2.5": { E:[13,2,3], F:[20,3,4], G:[32,5,6], H:[50,7,8], J:[80,10,11], K:[125,14,15], L:[200,21,22], M:[315,21,22], N:[500,21,22], P:[800,21,22], Q:[1250,21,22] },
-        "4.0": { E:[13,3,4], F:[20,5,6], G:[32,7,8], H:[50,10,11], J:[80,14,15], K:[125,21,22], L:[200,21,22], M:[315,21,22], N:[500,21,22], P:[800,21,22], Q:[1250,21,22] },
-        "6.5": { D:[8,0,1], E:[13,5,6], F:[20,7,8], G:[32,10,11], H:[50,14,15], J:[80,21,22], K:[125,21,22], L:[200,21,22], M:[315,21,22], N:[500,21,22], P:[800,21,22], Q:[1250,21,22] }
-    };
-    const SINGLE_REDUCED = {
-        "0.65": { E:[5,0,1], F:[5,0,1], G:[13,0,1], H:[20,1,2], J:[32,1,2], K:[50,3,4], L:[80,5,6], M:[125,7,8], N:[200,10,11], P:[315,14,15], Q:[500,21,22] },
-        "1.0":  { E:[5,0,1], F:[5,1,2], G:[13,1,2], H:[20,1,2], J:[32,3,4], K:[50,5,6], L:[80,7,8], M:[125,10,11], N:[200,14,15], P:[315,14,15], Q:[500,21,22] },
-        "1.5":  { E:[5,0,1], F:[5,1,2], G:[13,1,2], H:[20,2,3], J:[32,5,6], K:[50,7,8], L:[80,10,11], M:[125,14,15], N:[200,14,15], P:[315,21,22], Q:[500,21,22] },
-        "2.5":  { E:[5,1,2], F:[5,1,2], G:[13,2,3], H:[20,3,4], J:[32,5,6], K:[50,7,8], L:[80,10,11], M:[125,14,15], N:[200,21,22], P:[315,21,22], Q:[500,21,22] },
-        "4.0":  { E:[5,1,2], F:[5,2,3], G:[13,3,4], H:[20,5,6], J:[32,7,8], K:[50,10,11], L:[80,14,15], M:[125,21,22], N:[200,21,22], P:[315,21,22], Q:[500,21,22] }
-    };
-    const SINGLE_TIGHT = {
-        "0.65": { E:[20,0,1], F:[32,0,1], G:[50,1,2], H:[80,2,3], J:[125,3,4], K:[200,5,6], L:[315,7,8], M:[500,10,11], N:[800,14,15], P:[1250,21,22], Q:[1250,21,22] },
-        "1.0":  { E:[20,0,1], F:[32,1,2], G:[50,2,3], H:[80,3,4], J:[125,5,6], K:[200,7,8], L:[315,10,11], M:[500,14,15], N:[800,21,22], P:[1250,21,22], Q:[1250,21,22] },
-        "1.5":  { E:[20,1,2], F:[32,2,3], G:[50,3,4], H:[80,5,6], J:[125,7,8], K:[200,10,11], L:[315,14,15], M:[500,21,22], N:[800,21,22], P:[1250,21,22], Q:[1250,21,22] },
-        "2.5":  { E:[20,2,3], F:[32,3,4], G:[50,5,6], H:[80,7,8], J:[125,10,11], K:[200,14,15], L:[315,21,22], M:[500,21,22], N:[800,21,22], P:[1250,21,22], Q:[1250,21,22] },
-        "4.0":  { E:[20,3,4], F:[32,5,6], G:[50,7,8], H:[80,10,11], J:[125,14,15], K:[200,21,22], L:[315,21,22], M:[500,21,22], N:[800,21,22], P:[1250,21,22], Q:[1250,21,22] }
-    };
-    const DOUBLE_NORMAL = {
-        "0":   { H:{n1:50,n2:50,Ac1:0,Re1:2,Ac2:1,Re2:2}, J:{n1:80,n2:80,Ac1:0,Re1:2,Ac2:1,Re2:2}, K:{n1:125,n2:125,Ac1:0,Re1:2,Ac2:1,Re2:2}, L:{n1:200,n2:200,Ac1:0,Re1:2,Ac2:1,Re2:2}, M:{n1:315,n2:315,Ac1:0,Re1:2,Ac2:1,Re2:2} },
-        "0.65":{ F:{n1:20,n2:20,Ac1:0,Re1:2,Ac2:1,Re2:2}, G:{n1:32,n2:32,Ac1:0,Re1:2,Ac2:1,Re2:2}, H:{n1:50,n2:50,Ac1:1,Re1:3,Ac2:2,Re2:3}, J:{n1:80,n2:80,Ac1:2,Re1:4,Ac2:3,Re2:4}, K:{n1:125,n2:125,Ac1:3,Re1:5,Ac2:4,Re2:5}, L:{n1:200,n2:200,Ac1:5,Re1:7,Ac2:6,Re2:7} },
-        "1.0": { E:{n1:13,n2:13,Ac1:0,Re1:2,Ac2:1,Re2:2}, F:{n1:20,n2:20,Ac1:1,Re1:3,Ac2:2,Re2:3}, G:{n1:32,n2:32,Ac1:2,Re1:4,Ac2:3,Re2:4}, H:{n1:50,n2:50,Ac1:3,Re1:5,Ac2:4,Re2:5}, J:{n1:80,n2:80,Ac1:5,Re1:7,Ac2:6,Re2:7}, K:{n1:125,n2:125,Ac1:7,Re1:9,Ac2:8,Re2:9} },
-        "1.5": { E:{n1:13,n2:13,Ac1:0,Re1:3,Ac2:3,Re2:4}, F:{n1:20,n2:20,Ac1:1,Re1:3,Ac2:3,Re2:4}, G:{n1:32,n2:32,Ac1:3,Re1:5,Ac2:4,Re2:5}, H:{n1:50,n2:50,Ac1:5,Re1:7,Ac2:6,Re2:7}, J:{n1:80,n2:80,Ac1:7,Re1:9,Ac2:8,Re2:9}, K:{n1:125,n2:125,Ac1:10,Re1:12,Ac2:11,Re2:12} },
-        "2.5": { D:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:3,Re2:4}, E:{n1:13,n2:13,Ac1:1,Re1:3,Ac2:4,Re2:5}, F:{n1:20,n2:20,Ac1:3,Re1:5,Ac2:4,Re2:5}, G:{n1:32,n2:32,Ac1:5,Re1:7,Ac2:6,Re2:7}, H:{n1:50,n2:50,Ac1:7,Re1:9,Ac2:8,Re2:9}, J:{n1:80,n2:80,Ac1:10,Re1:12,Ac2:11,Re2:12} },
-        "4.0": { C:{n1:5,n2:5,Ac1:0,Re1:3,Ac2:3,Re2:4}, D:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:3,Re2:4}, E:{n1:13,n2:13,Ac1:2,Re1:4,Ac2:3,Re2:4}, F:{n1:20,n2:20,Ac1:4,Re1:6,Ac2:5,Re2:6}, G:{n1:32,n2:32,Ac1:6,Re1:8,Ac2:7,Re2:8}, H:{n1:50,n2:50,Ac1:10,Re1:12,Ac2:11,Re2:12} },
-        "6.5": { C:{n1:5,n2:5,Ac1:0,Re1:3,Ac2:3,Re2:4}, D:{n1:8,n2:8,Ac1:1,Re1:3,Ac2:4,Re2:5}, E:{n1:13,n2:13,Ac1:3,Re1:5,Ac2:6,Re2:7}, F:{n1:20,n2:20,Ac1:5,Re1:7,Ac2:8,Re2:9}, G:{n1:32,n2:32,Ac1:7,Re1:9,Ac2:10,Re2:11} }
-    };
-    const DOUBLE_REDUCED = {
-        "0.65": { F:{n1:13,n2:13,Ac1:0,Re1:3,Ac2:1,Re2:3}, G:{n1:13,n2:13,Ac1:0,Re1:3,Ac2:1,Re2:3}, H:{n1:20,n2:20,Ac1:1,Re1:4,Ac2:2,Re2:4}, J:{n1:32,n2:32,Ac1:2,Re1:5,Ac2:3,Re2:5}, K:{n1:50,n2:50,Ac1:3,Re1:6,Ac2:4,Re2:6}, L:{n1:80,n2:80,Ac1:5,Re1:8,Ac2:6,Re2:8}, M:{n1:125,n2:125,Ac1:7,Re1:10,Ac2:8,Re2:10} },
-        "1.0":  { F:{n1:13,n2:13,Ac1:0,Re1:3,Ac2:1,Re2:3}, G:{n1:13,n2:13,Ac1:0,Re1:3,Ac2:1,Re2:3}, H:{n1:20,n2:20,Ac1:1,Re1:4,Ac2:2,Re2:4}, J:{n1:32,n2:32,Ac1:3,Re1:6,Ac2:4,Re2:6}, K:{n1:50,n2:50,Ac1:5,Re1:8,Ac2:6,Re2:8}, L:{n1:80,n2:80,Ac1:7,Re1:10,Ac2:8,Re2:10} },
-        "1.5":  { E:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:1,Re2:3}, F:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:1,Re2:3}, G:{n1:13,n2:13,Ac1:1,Re1:4,Ac2:2,Re2:4}, H:{n1:20,n2:20,Ac1:2,Re1:5,Ac2:3,Re2:5}, J:{n1:32,n2:32,Ac1:5,Re1:8,Ac2:6,Re2:8}, K:{n1:50,n2:50,Ac1:7,Re1:10,Ac2:8,Re2:10} },
-        "2.5":  { E:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:1,Re2:3}, F:{n1:8,n2:8,Ac1:0,Re1:3,Ac2:1,Re2:3}, G:{n1:13,n2:13,Ac1:1,Re1:4,Ac2:2,Re2:4}, H:{n1:20,n2:20,Ac1:3,Re1:6,Ac2:4,Re2:6}, J:{n1:32,n2:32,Ac1:5,Re1:8,Ac2:6,Re2:8}, K:{n1:50,n2:50,Ac1:7,Re1:10,Ac2:8,Re2:10} },
-        "4.0":  { D:{n1:5,n2:5,Ac1:0,Re1:3,Ac2:1,Re2:3}, E:{n1:5,n2:5,Ac1:0,Re1:3,Ac2:1,Re2:3}, F:{n1:8,n2:8,Ac1:1,Re1:4,Ac2:2,Re2:4}, G:{n1:13,n2:13,Ac1:3,Re1:6,Ac2:4,Re2:6}, H:{n1:20,n2:20,Ac1:5,Re1:8,Ac2:6,Re2:8}, J:{n1:32,n2:32,Ac1:7,Re1:10,Ac2:8,Re2:10} }
-    };
-    const DOUBLE_TIGHT = {
-        "0.65": { F:{n1:32,n2:32,Ac1:0,Re1:2,Ac2:1,Re2:2}, G:{n1:32,n2:32,Ac1:0,Re1:2,Ac2:1,Re2:2}, H:{n1:50,n2:50,Ac1:1,Re1:3,Ac2:2,Re2:3}, J:{n1:80,n2:80,Ac1:2,Re1:4,Ac2:3,Re2:4}, K:{n1:125,n2:125,Ac1:3,Re1:5,Ac2:4,Re2:5}, L:{n1:200,n2:200,Ac1:5,Re1:7,Ac2:6,Re2:7} },
-        "1.0":  { F:{n1:32,n2:32,Ac1:0,Re1:2,Ac2:1,Re2:2}, G:{n1:32,n2:32,Ac1:0,Re1:2,Ac2:1,Re2:2}, H:{n1:50,n2:50,Ac1:1,Re1:3,Ac2:2,Re2:3}, J:{n1:80,n2:80,Ac1:3,Re1:5,Ac2:4,Re2:5}, K:{n1:125,n2:125,Ac1:5,Re1:7,Ac2:6,Re2:7} },
-        "1.5":  { E:{n1:20,n2:20,Ac1:0,Re1:2,Ac2:1,Re2:2}, F:{n1:20,n2:20,Ac1:0,Re1:2,Ac2:1,Re2:2}, G:{n1:32,n2:32,Ac1:1,Re1:3,Ac2:2,Re2:3}, H:{n1:50,n2:50,Ac1:3,Re1:5,Ac2:4,Re2:5}, J:{n1:80,n2:80,Ac1:5,Re1:7,Ac2:6,Re2:7}, K:{n1:125,n2:125,Ac1:7,Re1:9,Ac2:8,Re2:9} },
-        "2.5":  { E:{n1:20,n2:20,Ac1:0,Re1:2,Ac2:1,Re2:2}, F:{n1:20,n2:20,Ac1:0,Re1:2,Ac2:1,Re2:2}, G:{n1:32,n2:32,Ac1:1,Re1:3,Ac2:2,Re2:3}, H:{n1:50,n2:50,Ac1:3,Re1:5,Ac2:4,Re2:5}, J:{n1:80,n2:80,Ac1:7,Re1:9,Ac2:8,Re2:9}, K:{n1:125,n2:125,Ac1:10,Re1:12,Ac2:11,Re2:12} },
-        "4.0":  { D:{n1:13,n2:13,Ac1:0,Re1:2,Ac2:1,Re2:2}, E:{n1:13,n2:13,Ac1:0,Re1:2,Ac2:1,Re2:2}, F:{n1:20,n2:20,Ac1:1,Re1:3,Ac2:2,Re2:3}, G:{n1:32,n2:32,Ac1:3,Re1:5,Ac2:4,Re2:5}, H:{n1:50,n2:50,Ac1:7,Re1:9,Ac2:8,Re2:9}, J:{n1:80,n2:80,Ac1:10,Re1:12,Ac2:11,Re2:12} }
-    };
-
-    const ISO_TABLES = {
-        single: { normal: SINGLE_NORMAL, tightened: SINGLE_TIGHT, reduced: SINGLE_REDUCED },
-        double: { normal: DOUBLE_NORMAL, tightened: DOUBLE_TIGHT, reduced: DOUBLE_REDUCED }
-    };
-
-    const CODE_TABLE = [
-        [2, 8, 'A'], [9, 15, 'B'], [16, 25, 'C'], [26, 50, 'D'], [51, 90, 'E'], [91, 150, 'F'],
-        [151, 280, 'G'], [281, 500, 'H'], [501, 1200, 'J'], [1201, 3200, 'K'], [3201, 10000, 'L'],
-        [10001, 35000, 'M'], [35001, 150000, 'N'], [150001, 500000, 'P'], [500001, Infinity, 'Q']
-    ];
-    const CODE_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'Q'];
-    const LEVEL_SHIFT = { I: -1, II: 0, III: 1 };
-
-    // ----------------------------- 3. ДОПОМІЖНІ ФУНКЦІЇ -----------------------------
-    function escapeHtml(str) {
-        if (str === undefined || str === null) return '';
-        return String(str).replace(/[&<>]/g, function(m) {
-            if (m === '&') return '&amp;';
-            if (m === '<') return '&lt;';
-            if (m === '>') return '&gt;';
-            return m;
-        });
-    }
-
-    function showToast(msg) {
-        const t = document.createElement('div');
-        t.className = 'toast';
-        t.textContent = msg;
-        document.body.appendChild(t);
-        setTimeout(() => t.remove(), 2500);
-    }
-
-    function renderSampleTable(rows, headers) {
-        DOM.sampleBody.innerHTML = '';
-        const table = document.createElement('table');
-        const thead = document.createElement('thead');
-        const headerRow = document.createElement('tr');
-        headers.forEach(h => {
-            const th = document.createElement('th');
-            th.textContent = h;
-            headerRow.appendChild(th);
-        });
-        thead.appendChild(headerRow);
-        table.appendChild(thead);
-        const tbody = document.createElement('tbody');
-        rows.forEach(row => {
-            const tr = document.createElement('tr');
-            row.forEach(cell => {
-                const td = document.createElement('td');
-                td.textContent = escapeHtml(cell);
-                tr.appendChild(td);
-            });
-            tbody.appendChild(tr);
-        });
-        table.appendChild(tbody);
-        DOM.sampleBody.appendChild(table);
-    }
-
-    function checkUniqueSerialNumbers(headers, dataRows) {
-        const serialIndex = findSerialColumnIndex(headers);
-        if (serialIndex === -1 || serialIndex >= headers.length) {
-            return { isUnique: true, duplicates: [], message: "Колонку серійних номерів не знайдено" };
-        }
-        const seen = new Map();
-        const duplicates = [];
-        for (let i = 0; i < dataRows.length; i++) {
-            const serial = dataRows[i][serialIndex]?.toString().trim() || '';
-            if (serial === '') continue;
-            if (seen.has(serial)) {
-                duplicates.push({ serial, rowIndex: i + 2, firstRow: seen.get(serial) });
-            } else {
-                seen.set(serial, i + 2);
-            }
-        }
-        if (duplicates.length > 0) {
-            const dupList = duplicates.map(d => `${d.serial} (рядки ${d.firstRow} та ${d.rowIndex})`).join(', ');
-            return { isUnique: false, duplicates, message: `Знайдено дублікати серійних номерів: ${dupList}` };
-        }
-        return { isUnique: true, duplicates: [], message: "Усі серійні номери унікальні" };
-    }
-
-    function getCodeLetter(N, level = 'II') {
-        let base = 'Q';
-        for (let [low, high, code] of CODE_TABLE) if (N >= low && N <= high) { base = code; break; }
-        let idx = CODE_ORDER.indexOf(base) + LEVEL_SHIFT[level];
-        return CODE_ORDER[Math.max(0, Math.min(idx, CODE_ORDER.length - 1))];
-    }
-
-    function findPlanInTable(table, desiredCode) {
-        if (table[desiredCode]) return { code: desiredCode, plan: table[desiredCode], arrow: false };
-        let idx = CODE_ORDER.indexOf(desiredCode);
-        for (let i = idx; i < CODE_ORDER.length; i++) if (table[CODE_ORDER[i]]) return { code: CODE_ORDER[i], plan: table[CODE_ORDER[i]], arrow: true };
-        for (let i = idx - 1; i >= 0; i--) if (table[CODE_ORDER[i]]) return { code: CODE_ORDER[i], plan: table[CODE_ORDER[i]], arrow: true };
-        return null;
-    }
-
-    function getSamplingPlan(N, AQL, level = 'II', mode = 'normal', planType = 'single') {
-        const code = getCodeLetter(N, level);
-        const table = ISO_TABLES[planType][mode];
-        const found = findPlanInTable(table[AQL] || {}, code);
-        if (!found) return null;
-        if (planType === 'single') {
-            const [n, ac, re] = found.plan;
-            return { type: 'single', code: found.code, originalCode: code, arrow: found.arrow, n, ac, re, aql: AQL };
-        } else {
-            const p = found.plan;
-            return { type: 'double', code: found.code, originalCode: code, arrow: found.arrow, 
-                     n1: p.n1, n2: p.n2, ac1: p.Ac1, re1: p.Re1, ac2: p.Ac2, re2: p.Re2, aql: AQL };
-        }
-    }
-
-    function seededRandom(seed) { 
-        let s = seed % 2147483647; 
-        if (s <= 0) s += 2147483646; 
-        return () => { 
-            s = (s * 16807) % 2147483647; 
-            return (s - 1) / 2147483646; 
-        }; 
-    }
-
-    function fisherYates(arr, seed) { 
-        const rng = seededRandom(seed); 
-        let a = [...arr]; 
-        for (let i = a.length - 1; i > 0; i--) { 
-            const j = Math.floor(rng() * (i + 1)); 
-            [a[i], a[j]] = [a[j], a[i]]; 
-        } 
-        return a; 
-    }
-
-    function getSampleIndices(dataRows, sampleSize, seed, modColIndex) {
-        if (modColIndex !== -1 && dataRows.length) {
-            const groups = {};
-            dataRows.forEach((row, i) => {
-                let modVal = (row[modColIndex] || '').trim();
-                if (modVal === '') modVal = 'Невідомо';
-                if (!groups[modVal]) groups[modVal] = [];
-                groups[modVal].push(i);
-            });
-            const modNames = Object.keys(groups);
-            if (modNames.length > 1) {
-                const indices = [];
-                modNames.forEach(name => {
-                    const grp = groups[name];
-                    const quota = Math.round((grp.length / dataRows.length) * sampleSize);
-                    const shuf = fisherYates(grp, seed + name.length);
-                    indices.push(...shuf.slice(0, quota));
-                });
-                while (indices.length > sampleSize) indices.pop();
-                const usedSet = new Set(indices);
-                const rest = dataRows.map((_, i) => i).filter(i => !usedSet.has(i));
-                while (indices.length < sampleSize && rest.length) indices.push(rest.shift());
-                return indices;
-            }
-        }
-        return fisherYates([...Array(dataRows.length).keys()], seed).slice(0, sampleSize);
-    }
-
-    function csvEscape(cell) { 
-        const s = String(cell); 
-        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; 
-    }
-
-    function findSerialColumnIndex(headers) {
-        const keywords = ['серій', 'serial', 'заводський', 'номер', 's/n'];
-        for (let i = 0; i < headers.length; i++) if (keywords.some(kw => headers[i].toLowerCase().includes(kw))) return i;
-        return -1;
-    }
-
-    function findModificationColumnIndex(headers) {
-        const keywords = ['модиф', 'виконання', 'модифікація', 'версія', 'mod', 'струм'];
-        for (let i = 0; i < headers.length; i++) if (keywords.some(kw => headers[i].toLowerCase().includes(kw))) return i;
-        return -1;
-    }
-
-    function getFileName(suffix) {
-        const id = DOM.lotIdentifier.value.trim() || 'Lot';
-        const prefix = id.replace(/[^a-zA-Z0-9а-яА-ЯіІїЇєЄ_\- ]/g, '_').substring(0, 50);
-        const N = DOM.lotSize.value;
-        const n = currentPlans ? (currentPlans.major.n || currentPlans.major.n1) : 'n';
-        return `${prefix}_N${N}_n${n}_seed${currentSeed}${suffix}`;
-    }
-
-    function downloadBlob(content, filename, mime) {
-        const blob = new Blob([content], { type: mime });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); URL.revokeObjectURL(a.href);
-    }
-
-    function prepareExportData(sorted) {
-        if (!currentSampleData) return null;
-        return sorted ? [...currentSampleData].sort((a, b) => String(a[0]).localeCompare(String(b[0]))) : currentSampleData;
-    }
-
-    function exportToCSV(sorted) {
-        const dataToExport = prepareExportData(sorted);
-        if (!dataToExport) return;
-        const csv = currentHeaders.join(',') + '\n' + dataToExport.map(r => r.map(csvEscape).join(',')).join('\n');
-        downloadBlob(csv, getFileName(sorted ? '_sorted.csv' : '_random.csv'), 'text/csv');
-    }
-
-    function exportToExcel(sorted) {
-        const dataToExport = prepareExportData(sorted);
-        if (!dataToExport) return;
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([currentHeaders, ...dataToExport]), "Вибірка");
-        XLSX.writeFile(wb, getFileName(sorted ? '_sorted.xlsx' : '_random.xlsx'));
-    }
-
-    // ----------------------------- 4. НАЛАШТУВАННЯ ОБРІЗКИ -----------------------------
-    function loadTrimSettings() {
-        try {
-            const savedStart = localStorage.getItem('scannerTrimStart');
-            const savedEnd = localStorage.getItem('scannerTrimEnd');
-            if (savedStart !== null) DOM.trimStart.value = parseInt(savedStart) || 0;
-            if (savedEnd !== null) DOM.trimEnd.value = parseInt(savedEnd) || 0;
-        } catch(e) {}
-    }
-    function saveTrimSettings() {
-        localStorage.setItem('scannerTrimStart', DOM.trimStart.value);
-        localStorage.setItem('scannerTrimEnd', DOM.trimEnd.value);
-        showToast('Налаштування збережено');
-    }
-    function applyTrim(text) {
-        let start = parseInt(DOM.trimStart.value) || 0;
-        let end = parseInt(DOM.trimEnd.value) || 0;
-        if (start < 0) start = 0;
-        if (end < 0) end = 0;
-        if (start + end > text.length) return '';
-        return text.slice(start, text.length - end);
-    }
-    function testTrim() {
-        let inputEl = document.getElementById('testTrimInput');
-        if (!inputEl) {
-            const div = document.createElement('div');
-            div.innerHTML = `<input type="text" id="testTrimInput" placeholder="Введіть приклад номеру" style="width:100%; margin-bottom:8px;">`;
-            DOM.testTrimResult.parentNode.insertBefore(div, DOM.testTrimResult);
-            inputEl = document.getElementById('testTrimInput');
-            inputEl.addEventListener('keypress', (e) => { if(e.key === 'Enter') testTrim(); });
-        }
-        const raw = inputEl.value;
-        const trimmed = applyTrim(raw);
-        DOM.testTrimResult.innerHTML = `Оригінал: "${escapeHtml(raw)}"<br>Після обрізки: "${escapeHtml(trimmed)}"`;
-    }
-
-    // ----------------------------- 5. ЕКСПОРТ/ІМПОРТ НАЛАШТУВАНЬ -----------------------------
-    function collectActFormData() {
-        return {
-            actNumber: DOM.actNumber.value,
-            actDate: DOM.actDate.value,
-            decisionDate: DOM.decisionDate.value,
-            decisionNumber: DOM.decisionNumber.value,
-            actDeviceName: DOM.actDeviceName.value,
-            actDeviceType: DOM.actDeviceType.value,
-            actModification: DOM.actModification.value,
-            actCompany: DOM.actCompany.value,
-            actAddress: DOM.actAddress.value,
-            actInspector: DOM.actInspector.value,
-            actInspectorPos: DOM.actInspectorPos.value,
-            actApplicant: DOM.actApplicant.value,
-            actApplicantPos: DOM.actApplicantPos.value,
-            signatoryOov: DOM.signatoryOov.value,
-            signatoryApplicant: DOM.signatoryApplicant.value,
-            actTestLocation: DOM.actTestLocation.value,
-            commissionMembers: DOM.commissionMembers.value,
-            logoDataUrl: actLogoDataUrl || null,
-            // нові поля
-            samplingActBasis: DOM.samplingActBasis.value,
-            samplingActConditions: DOM.samplingActConditions.value,
-            samplingActNotes: DOM.samplingActNotes.value,
-            provisionActDocs: DOM.provisionActDocs.value,
-            provisionActPackaging: DOM.provisionActPackaging.value,
-            provisionActNotes: DOM.provisionActNotes.value,
-            identificationActEquipment: DOM.identificationActEquipment.value,
-            identificationActResult: DOM.identificationActResult.value,
-            identificationActNotes: DOM.identificationActNotes.value
-        };
-    }
-
-    function applyActFormData(data) {
-        if (!data) return;
-        DOM.actNumber.value = data.actNumber || '';
-        DOM.actDate.value = data.actDate || '';
-        DOM.decisionDate.value = data.decisionDate || '';
-        DOM.decisionNumber.value = data.decisionNumber || '';
-        DOM.actDeviceName.value = data.actDeviceName || '';
-        DOM.actDeviceType.value = data.actDeviceType || '';
-        DOM.actModification.value = data.actModification || '';
-        DOM.actCompany.value = data.actCompany || '';
-        DOM.actAddress.value = data.actAddress || '';
-        DOM.actInspector.value = data.actInspector || '';
-        DOM.actInspectorPos.value = data.actInspectorPos || '';
-        DOM.actApplicant.value = data.actApplicant || '';
-        DOM.actApplicantPos.value = data.actApplicantPos || '';
-        DOM.signatoryOov.value = data.signatoryOov || '';
-        DOM.signatoryApplicant.value = data.signatoryApplicant || '';
-        DOM.actTestLocation.value = data.actTestLocation || '';
-        DOM.commissionMembers.value = data.commissionMembers || '';
-        if (data.logoDataUrl) {
-            actLogoDataUrl = data.logoDataUrl;
-            DOM.actLogoPreview.innerHTML = `<img src="${actLogoDataUrl}" style="max-height:60px;">`;
-        }
-        DOM.samplingActBasis.value = data.samplingActBasis || '';
-        DOM.samplingActConditions.value = data.samplingActConditions || '';
-        DOM.samplingActNotes.value = data.samplingActNotes || '';
-        DOM.provisionActDocs.value = data.provisionActDocs || '';
-        DOM.provisionActPackaging.value = data.provisionActPackaging || '';
-        DOM.provisionActNotes.value = data.provisionActNotes || '';
-        DOM.identificationActEquipment.value = data.identificationActEquipment || '';
-        DOM.identificationActResult.value = data.identificationActResult || '';
-        DOM.identificationActNotes.value = data.identificationActNotes || '';
-    }
-
-    function exportActSettings() {
-        const settings = { version: "1.2", ...collectActFormData() };
-        const jsonStr = JSON.stringify(settings, null, 2);
-        downloadBlob(jsonStr, 'act_settings.json', 'application/json');
-        showToast('Налаштування експортовано');
-    }
-
-    function importActSettings(file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const settings = JSON.parse(e.target.result);
-                if (settings.version) {
-                    applyActFormData(settings);
-                    showToast('Налаштування імпортовано');
-                } else {
-                    showToast('Невірний формат файлу');
-                }
-            } catch (err) {
-                showToast('Помилка читання файлу: ' + err.message);
-            }
-        };
-        reader.readAsText(file);
-    }
-
-    // Автозбереження в localStorage при зміні будь-якого поля форми актів
-    function autoSaveActForm() {
-        const data = collectActFormData();
-        localStorage.setItem('actFormAutoSave', JSON.stringify(data));
-    }
-
-    function loadAutoSaveActForm() {
-        try {
-            const saved = localStorage.getItem('actFormAutoSave');
-            if (saved) {
-                const data = JSON.parse(saved);
-                applyActFormData(data);
-            }
-        } catch(e) {}
-    }
-
-    // ----------------------------- 6. ГЛОБАЛЬНІ ЗМІННІ -----------------------------
-    let history = [];
-    let currentMode = 'normal';
-    let currentSampleData = null, currentHeaders = [], currentPlans = null, currentSeed = null;
-    let allDataRows = [], secondSampleGenerated = false;
-    let precomputedSecondIndices = null;
-    let modGroups = null, actLogoDataUrl = null;
-    let lastGenerationParams = null;
-
-    // ----------------------------- 7. ІСТОРІЯ -----------------------------
-    function loadHistory() {
-        try {
-            const stored = localStorage.getItem('iso2859v2_history');
-            if (stored) history = JSON.parse(stored);
-        } catch (e) { console.warn('Не вдалося завантажити історію'); }
-        recalcModeFromHistory();
-    }
-
-    function saveHistory() {
-        try {
-            localStorage.setItem('iso2859v2_history', JSON.stringify(history.slice(-50)));
-        } catch (e) { showToast('Помилка збереження історії'); }
-    }
-
-    function recalcModeFromHistory() {
-        if (history.length === 0) { currentMode = 'normal'; return; }
-        const decisions = history.map(e => e.decision);
-        if (currentMode === 'normal' || currentMode === 'reduced') {
-            const last5 = decisions.slice(-5);
-            if (last5.filter(d => d === 'rejected').length >= 2) { currentMode = 'tightened'; return; }
-        }
-        if (currentMode === 'normal' && history.length >= 10 && decisions.slice(-10).every(d => d === 'accepted')) {
-            currentMode = 'reduced'; return;
-        }
-        if (currentMode === 'tightened' && decisions.slice(-5).length === 5 && decisions.slice(-5).every(d => d === 'accepted')) {
-            currentMode = 'normal'; return;
-        }
-        if (currentMode === 'reduced' && decisions.length > 0 && decisions[decisions.length-1] === 'rejected') {
-            currentMode = 'normal';
-        }
-    }
-
-    function updateModeDisplay() {
-        const names = { normal: 'нормальний', tightened: 'посилений', reduced: 'послаблений' };
-        DOM.modeDisplay.textContent = `Режим: ${names[currentMode]}`;
-        DOM.modeDisplay.style.background = currentMode === 'normal' ? '#d1fae5' : currentMode === 'tightened' ? '#fee2e2' : '#dbeafe';
-    }
-
-    function addToHistory(plan, dC, dM, dMi, decision, planType) {
-        history.push({
-            id: Date.now().toString(36),
-            date: new Date().toISOString(),
-            lotIdentifier: DOM.lotIdentifier.value.trim() || '—',
-            lotSize: parseInt(DOM.lotSize.value),
-            mode: currentMode,
-            planType,
-            n: plan?.n || plan?.n1,
-            defectsCritical: dC,
-            defectsMajor: dM,
-            defectsMinor: dMi,
-            decision
-        });
-        saveHistory();
-        recalcModeFromHistory();
-        updateModeDisplay();
-        renderHistory();
-    }
-
-    function renderHistory() {
-        if (!history.length) { DOM.historyList.innerHTML = '<p style="color:#64748b; text-align:center; padding:20px 0;">Історія порожня</p>'; return; }
-        let html = `<table class="history-table"><thead><tr><th>ID</th><th>Акт</th><th>Дата</th><th>Рішення</th><th>n</th><th>C</th><th>M</th><th>m</th><th>Режим</th></tr></thead><tbody>`;
-        for (let entry of history.slice(-10).reverse()) {
-            const icon = entry.decision === 'accepted' ? '✅' : '❌';
-            html += `<tr><td>${escapeHtml(entry.id)}</td><td>${escapeHtml(entry.lotIdentifier)}</td><td>${new Date(entry.date).toLocaleString('uk-UA')}</td><td>${icon} ${entry.decision === 'accepted' ? 'Прийнято' : 'Відхилено'}</td><td>${entry.n}</td><td>${entry.defectsCritical}</td><td>${entry.defectsMajor}</td><td>${entry.defectsMinor}</td><td>${escapeHtml(entry.mode)}</td></tr>`;
-        }
-        html += '</tbody></table>';
-        DOM.historyList.innerHTML = html;
-    }
-
-    function updatePlanPreview() {
-        const N = parseInt(DOM.lotSize.value);
-        const level = DOM.inspectionLevel.value;
-        const planType = DOM.planType.value;
-        const aqlC = DOM.aqlCritical.value;
-        const aqlM = DOM.aqlMajor.value;
-        const aqlMi = DOM.aqlMinor.value;
-        if (isNaN(N) || N < 2) {
-            DOM.planDetails.innerHTML = '<span style="color:red;">Обсяг партії має бути числом ≥ 2</span>';
-            return;
-        }
-        const planC = getSamplingPlan(N, aqlC, level, currentMode, planType);
-        const planM = getSamplingPlan(N, aqlM, level, currentMode, planType);
-        const planMi = getSamplingPlan(N, aqlMi, level, currentMode, planType);
-        if (!planC || !planM || !planMi) {
-            DOM.planDetails.innerHTML = '<span style="color:red;">План не знайдено для заданих параметрів</span>';
-            return;
-        }
-        let planStr = planType === 'single' ?
-            `n = <strong>${planM.n}</strong> (код ${planM.originalCode}${planM.arrow ? ' → ' + planM.code : ''})<br>Critical: Ac/Re = ${planC.ac}/${planC.re}<br>Major: Ac/Re = ${planM.ac}/${planM.re}<br>Minor: Ac/Re = ${planMi.ac}/${planMi.re}` :
-            `n₁ = <strong>${planM.n1}</strong>, n₂ = <strong>${planM.n2}</strong> (код ${planM.originalCode}${planM.arrow ? ' → ' + planM.code : ''})<br>Critical: Ac₁/Re₁ = ${planC.ac1}/${planC.re1}, Ac₂/Re₂ = ${planC.ac2}/${planC.re2}<br>Major: Ac₁/Re₁ = ${planM.ac1}/${planM.re1}, Ac₂/Re₂ = ${planM.ac2}/${planM.re2}<br>Minor: Ac₁/Re₁ = ${planMi.ac1}/${planMi.re1}, Ac₂/Re₂ = ${planMi.ac2}/${planMi.re2}`;
-        let warning = '';
-        if (currentPlans) warning = '<br><span style="color:#f59e0b;">⚠️ Параметри змінено. Для оновлення вибірки натисніть «Сформувати вибірку».</span>';
-        DOM.planDetails.innerHTML = planStr + warning;
-    }
-
-    // ----------------------------- 8. ЗАВАНТАЖЕННЯ ФАЙЛУ -----------------------------
-    document.getElementById('csvFile').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        DOM.fileNameDisplay.textContent = file.name;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-            try {
-                const data = new Uint8Array(evt.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
-                if (json.length < 2) { alert("Файл порожній або містить замало даних"); return; }
-                currentHeaders = json[0].map(h => String(h).trim());
-                allDataRows = json.slice(1).filter(row => row.some(cell => cell !== ""));
-                DOM.lotSize.value = allDataRows.length;
-
-                const uniqueCheck = checkUniqueSerialNumbers(currentHeaders, allDataRows);
-                if (!uniqueCheck.isUnique) {
-                    DOM.autoNote.innerHTML = `⚠️ Увага! ${uniqueCheck.message}<br>Рекомендується виправити дублікати перед формуванням вибірки.`;
-                    DOM.autoNote.style.color = '#d97706';
-                } else {
-                    DOM.autoNote.innerHTML = `✅ Автоматично визначено: <strong>${allDataRows.length}</strong> одиниць. ${uniqueCheck.message}`;
-                    DOM.autoNote.style.color = '#64748b';
-                }
-
-                const typeKeywords = ['тип', 'модель', 'type', 'model'];
-                let typeColIndex = -1;
-                for (let i = 0; i < currentHeaders.length; i++) {
-                    if (typeKeywords.some(kw => currentHeaders[i].toLowerCase().includes(kw))) {
-                        typeColIndex = i;
-                        break;
-                    }
-                }
-                if (typeColIndex !== -1 && allDataRows.length > 0) {
-                    const firstTypeValue = (allDataRows[0][typeColIndex] || '').trim();
-                    if (firstTypeValue) DOM.actDeviceType.value = firstTypeValue;
-                }
-
-                currentSampleData = null;
-                DOM.sampleBody.innerHTML = '';
-                DOM.verifyResult.innerHTML = '';
-                updatePlanPreview();
-            } catch (err) {
-                console.error(err);
-                alert("Помилка при читанні файлу. Переконайтеся, що це коректний Excel або CSV.");
-            }
-        };
-        reader.readAsArrayBuffer(file);
-    });
-
-    document.getElementById('verifyCsvFile').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        DOM.verifyFileNameDisplay.textContent = file ? file.name : 'Файл не вибрано';
-    });
-
-    // ----------------------------- 9. ВЕРИФІКАЦІЯ -----------------------------
-    function reproduceExactSample(params) {
-        if (!params) return null;
-        const { N, aqlMajor, level, mode, planType, seed, allDataRowsSaved, modColIndex } = params;
-        const plan = getSamplingPlan(N, aqlMajor, level, mode, planType);
-        if (!plan) return null;
-        const sampleSize = planType === 'single' ? plan.n : plan.n1;
-        if (allDataRowsSaved.length < sampleSize) return null;
-        const indices = getSampleIndices(allDataRowsSaved, sampleSize, seed, modColIndex);
-        return indices.map(i => allDataRowsSaved[i]);
-    }
-
-    async function verifySample() {
-        if (!lastGenerationParams) {
-            DOM.verifyResult.innerHTML = '❌ Спочатку сформуйте вибірку (кнопка "Сформувати вибірку").';
-            return;
-        }
-        const file = document.getElementById('verifyCsvFile').files[0];
-        if (!file) {
-            DOM.verifyResult.innerHTML = '❌ Виберіть файл вибірки для перевірки.';
-            return;
-        }
-        try {
-            const data = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = e => resolve(new Uint8Array(e.target.result));
-                reader.onerror = reject;
-                reader.readAsArrayBuffer(file);
-            });
-            const workbook = XLSX.read(data, { type: 'array' });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            const json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
-            if (json.length < 2) { DOM.verifyResult.innerHTML = '❌ Файл вибірки порожній.'; return; }
-            const uploadedHeaders = json[0].map(h => String(h).trim());
-            const uploadedRows = json.slice(1).filter(row => row.some(cell => cell !== ""));
-
-            const uniqueCheck = checkUniqueSerialNumbers(uploadedHeaders, uploadedRows);
-            let uniquenessMsg = '';
-            if (!uniqueCheck.isUnique) {
-                uniquenessMsg = `<div class="warning">⚠️ Попередження: ${uniqueCheck.message}</div>`;
-            }
-
-            const reproduced = reproduceExactSample(lastGenerationParams);
-            if (!reproduced) { DOM.verifyResult.innerHTML = '❌ Не вдалося відтворити вибірку (помилка логіки).'; return; }
-            const canonical = row => row.map(cell => String(cell).trim()).join('\x01');
-            const expectedSet = new Set(reproduced.map(canonical));
-            const uploadedSet = new Set(uploadedRows.map(canonical));
-            const missing = [...expectedSet].filter(x => !uploadedSet.has(x));
-            const extra = [...uploadedSet].filter(x => !expectedSet.has(x));
-            if (missing.length === 0 && extra.length === 0) {
-                DOM.verifyResult.innerHTML = uniquenessMsg + '<div style="color:#10b981; font-weight:700;">✅ Вибірку підтверджено!</div> (повний збіг із seed-еталоном)';
-            } else {
-                let msg = uniquenessMsg + '<div class="error"><strong>❌ Невідповідність еталону</strong></div>';
-                if (missing.length) {
-                    msg += `<div>Відсутні в завантаженому файлі (${missing.length}):<br>`;
-                    missing.slice(0, 5).forEach(m => msg += `&nbsp;&nbsp;${escapeHtml(m.replace(/\x01/g, ', '))}<br>`);
-                    if (missing.length > 5) msg += `&nbsp;&nbsp;... ще ${missing.length - 5}<br>`;
-                    msg += '</div>';
-                }
-                if (extra.length) {
-                    msg += `<div>Зайві в завантаженому файлі (${extra.length}):<br>`;
-                    extra.slice(0, 5).forEach(e => msg += `&nbsp;&nbsp;${escapeHtml(e.replace(/\x01/g, ', '))}<br>`);
-                    if (extra.length > 5) msg += `&nbsp;&nbsp;... ще ${extra.length - 5}<br>`;
-                    msg += '</div>';
-                }
-                DOM.verifyResult.innerHTML = msg;
-            }
-        } catch (err) {
-            console.error(err);
-            DOM.verifyResult.innerHTML = `❌ Помилка обробки файлу: ${err.message}`;
-        }
-    }
-
-    // ----------------------------- 10. СКАНЕР -----------------------------
-    let html5QrcodeScanner = null;
-    let lastScanTime = 0;
-    const SCAN_COOLDOWN_MS = 2000;
-
-    async function onScanSuccess(decodedText) {
-        const now = Date.now();
-        if (now - lastScanTime < SCAN_COOLDOWN_MS) {
-            showToast(`⏳ Зачекайте ${Math.ceil((SCAN_COOLDOWN_MS - (now - lastScanTime)) / 1000)} с...`);
-            return;
-        }
-        lastScanTime = now;
-
-        const trimmed = applyTrim(decodedText);
-        if (trimmed === '') {
-            showToast(`Помилка: після обрізки рядок порожній (оригінал: "${decodedText}")`);
-            return;
-        }
-        const serialCol = findSerialColumnIndex(currentHeaders);
-        if (serialCol === -1) {
-            showToast("Помилка: не знайдено колонку серійних номерів у вибірці");
-            return;
-        }
-        const found = currentSampleData?.find(row => 
-            String(row[serialCol]).trim().toLowerCase() === trimmed.toLowerCase()
-        );
-        if (found) {
-            showToast(`✅ Знайдено: ${trimmed}`);
-            DOM.verifyResult.innerHTML = `<div style="color:#10b981; font-weight:700;">✅ Одиницю підтверджено: ${escapeHtml(trimmed)}</div>` + DOM.verifyResult.innerHTML;
-        } else {
-            showToast(`❌ Відсутній: ${trimmed}`);
-            DOM.verifyResult.innerHTML = `<div style="color:#ef4444; font-weight:700;">❌ Одиниця не входить у вибірку: ${escapeHtml(trimmed)}</div>` + DOM.verifyResult.innerHTML;
-        }
-    }
-
-    document.getElementById('startScannerBtn').addEventListener('click', () => {
-        document.getElementById('scanner-container').style.display = 'block';
-        document.getElementById('startScannerBtn').classList.add('hidden');
-        document.getElementById('stopScannerBtn').classList.remove('hidden');
-        html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
-        html5QrcodeScanner.render(onScanSuccess);
-    });
-    document.getElementById('stopScannerBtn').addEventListener('click', () => {
-        if (html5QrcodeScanner) {
-            html5QrcodeScanner.clear().then(() => {
-                document.getElementById('scanner-container').style.display = 'none';
-                document.getElementById('startScannerBtn').classList.remove('hidden');
-                document.getElementById('stopScannerBtn').classList.add('hidden');
-            });
-        }
-    });
-
-    // ----------------------------- 11. ГЕНЕРАЦІЯ ВИБІРКИ -----------------------------
-    async function generateSample() {
-        const N = parseInt(DOM.lotSize.value);
-        if (isNaN(N) || N < 2) { alert('Обсяг партії має бути цілим числом ≥ 2'); return; }
-        const level = DOM.inspectionLevel.value;
-        const planType = DOM.planType.value;
-        let seedInput = DOM.seed.value.trim();
-        currentSeed = seedInput ? parseInt(seedInput, 10) : Math.floor(Math.random() * 1000000000);
-        secondSampleGenerated = false;
-        DOM.stage2Inputs.style.display = 'none';
-        [DOM.defectsCritical2, DOM.defectsMajor2, DOM.defectsMinor2].forEach(el => el.value = 0);
-        DOM.decisionResult.innerHTML = '';
-        const aqlC = DOM.aqlCritical.value;
-        const aqlM = DOM.aqlMajor.value;
-        const aqlMi = DOM.aqlMinor.value;
-        const planC = getSamplingPlan(N, aqlC, level, currentMode, planType);
-        const planM = getSamplingPlan(N, aqlM, level, currentMode, planType);
-        const planMi = getSamplingPlan(N, aqlMi, level, currentMode, planType);
-        if (!planC || !planM || !planMi) { alert('Не вдалося визначити план вибірки.'); return; }
-        currentPlans = { critical: planC, major: planM, minor: planMi };
-
-        let dataRows = [], headers = [];
-        if (allDataRows.length && currentHeaders.length) {
-            dataRows = allDataRows;
-            headers = currentHeaders;
-        } else {
-            headers = ['ID', 'Serial', 'Modification'];
-            for (let i = 1; i <= N; i++) {
-                const serialFixed = `SN${String(i).padStart(6, '0')}`;
-                dataRows.push([i.toString(), serialFixed, `Версія ${(i % 3) + 1}`]);
-            }
-        }
-        const serialCol = findSerialColumnIndex(headers);
-        const modCol = findModificationColumnIndex(headers);
-        const sampleSize = planType === 'single' ? planM.n : planM.n1;
-        if (dataRows.length < sampleSize) { alert(`Недостатньо даних. Потрібно мінімум ${sampleSize}, є ${dataRows.length}`); return; }
-
-        let firstIndices = getSampleIndices(dataRows, sampleSize, currentSeed, modCol);
-        let selectedRows = firstIndices.map(i => dataRows[i]);
-        if (serialCol !== -1) {
-            const serialSet = new Set();
-            const duplicateIndices = [];
-            selectedRows.forEach((row, idx) => {
-                const s = (row[serialCol] || '').trim();
-                if (!s) return;
-                if (serialSet.has(s)) duplicateIndices.push(idx);
-                else serialSet.add(s);
-            });
-            if (duplicateIndices.length > 0) {
-                const usedIndices = new Set(firstIndices);
-                const available = dataRows.map((_, i) => i).filter(i => !usedIndices.has(i));
-                const shuffledAvail = fisherYates(available, currentSeed + 9999);
-                let replaced = 0;
-                for (let dupIdx of duplicateIndices) {
-                    if (replaced < shuffledAvail.length) {
-                        firstIndices[firstIndices.indexOf(firstIndices[dupIdx])] = shuffledAvail[replaced];
-                        replaced++;
-                    }
-                }
-                selectedRows = firstIndices.map(i => dataRows[i]);
-                showToast('Увага: виявлено дублікати серійних номерів у вибірці. Їх замінено на інші одиниці.');
-            }
-        }
-        currentSampleData = selectedRows;
-
-        if (serialCol !== -1) {
-            const sampleSerials = currentSampleData.map(row => row[serialCol]?.toString().trim()).filter(s => s);
-            const uniqueSerials = new Set(sampleSerials);
-            if (uniqueSerials.size !== sampleSerials.length) {
-                console.warn('Увага: у згенерованій вибірці все ще є дублікати серійних номерів!');
-                showToast('⚠️ Увага: вибірка містить дублікати серійних номерів!');
-            }
-        }
-
-        precomputedSecondIndices = null;
-        if (planType === 'double') {
-            const secondSize = planM.n2;
-            const remaining = dataRows.map((_, i) => i).filter(i => !firstIndices.includes(i));
-            const shuffledRemaining = fisherYates([...remaining], currentSeed + 10007);
-            precomputedSecondIndices = shuffledRemaining.slice(0, secondSize);
-        }
-
-        modGroups = {};
-        currentSampleData.forEach(row => {
-            const serial = row[serialCol] || '';
-            const mod = (modCol !== -1 ? (row[modCol] || '').trim() : '') || '—';
-            if (!modGroups[mod]) modGroups[mod] = [];
-            modGroups[mod].push(serial);
-        });
-
-        lastGenerationParams = {
-            N, aqlMajor: aqlM, level, mode: currentMode, planType, seed: currentSeed,
-            allDataRowsSaved: dataRows, modColIndex: modCol
-        };
-
-        let planStr = planType === 'single' ?
-            `n = <strong>${planM.n}</strong> (код ${planM.originalCode}${planM.arrow ? ' → ' + planM.code : ''})<br>Critical: Ac/Re = ${planC.ac}/${planC.re}<br>Major: Ac/Re = ${planM.ac}/${planM.re}<br>Minor: Ac/Re = ${planMi.ac}/${planMi.re}` :
-            `n₁ = <strong>${planM.n1}</strong>, n₂ = <strong>${planM.n2}</strong> (код ${planM.originalCode}${planM.arrow ? ' → ' + planM.code : ''})<br>Critical: Ac₁/Re₁ = ${planC.ac1}/${planC.re1}, Ac₂/Re₂ = ${planC.ac2}/${planC.re2}<br>Major: Ac₁/Re₁ = ${planM.ac1}/${planM.re1}, Ac₂/Re₂ = ${planM.ac2}/${planM.re2}<br>Minor: Ac₁/Re₁ = ${planMi.ac1}/${planMi.re1}, Ac₂/Re₂ = ${planMi.ac2}/${planMi.re2}`;
-        DOM.planDetails.innerHTML = `
-            Код: <strong>${planM.originalCode}${planM.arrow ? ' → ' + planM.code : ''}</strong> | ${planStr}<br>
-            Рівень: ${level} | Режим: <strong>${currentMode.toUpperCase()}</strong><br>
-            Метод відбору: <strong>${modCol !== -1 && Object.keys(modGroups).length > 1 ? 'стратифікований пропорційний' : 'Fisher‑Yates shuffle'}</strong> (seed ${currentSeed})
-        `;
-        renderSampleTable(currentSampleData, currentHeaders);
-        DOM.sampleHeader.textContent = planType === 'single' ? `Вибірка (n = ${planM.n})` : `Перша вибірка (n₁ = ${planM.n1})`;
-        document.getElementById('planCard').classList.remove('hidden');
-        document.getElementById('verifyCard').classList.remove('hidden');
-        document.getElementById('decisionCard').classList.remove('hidden');
-    }
-
-    // ----------------------------- 12. АНАЛІЗ ДЕФЕКТІВ -----------------------------
-    document.getElementById('analyzeBtn').addEventListener('click', () => {
-        if (!currentPlans) return alert('Спочатку сформуйте вибірку');
-        const planType = currentPlans.major.type;
-        const dC = parseInt(DOM.defectsCritical.value) || 0;
-        const dM = parseInt(DOM.defectsMajor.value) || 0;
-        const dMi = parseInt(DOM.defectsMinor.value) || 0;
-
-        if (planType === 'double' && !secondSampleGenerated) {
-            const needSecond = (dC > currentPlans.critical.ac1 && dC < currentPlans.critical.re1) ||
-                (dM > currentPlans.major.ac1 && dM < currentPlans.major.re1) ||
-                (dMi > currentPlans.minor.ac1 && dMi < currentPlans.minor.re1);
-            if (needSecond) {
-                if (!precomputedSecondIndices || precomputedSecondIndices.length < currentPlans.major.n2) {
-                    alert(`Недостатньо даних для другої вибірки. Потрібно ще ${currentPlans.major.n2} елементів.`);
-                    return;
-                }
-                DOM.stage2Inputs.style.display = 'block';
-                DOM.decisionResult.innerHTML = '<strong>⚠️ Потрібна друга вибірка.</strong> Вкажіть дефекти у другій вибірці та натисніть "Аналізувати" знову.';
-                const secondSampleRows = precomputedSecondIndices.map(i => allDataRows[i]);
-                renderSampleTable(secondSampleRows, currentHeaders);
-                DOM.sampleHeader.textContent = `Друга вибірка (n₂ = ${currentPlans.major.n2})`;
-                secondSampleGenerated = true;
-                return;
-            }
-        }
-
-        let isRejected = false, reasons = [];
-        if (planType === 'single') {
-            if (dC >= currentPlans.critical.re) { isRejected = true; reasons.push(`Критичні: ${dC} ≥ Re=${currentPlans.critical.re}`); }
-            if (dM >= currentPlans.major.re) { isRejected = true; reasons.push(`Значні: ${dM} ≥ Re=${currentPlans.major.re}`); }
-            if (dMi >= currentPlans.minor.re) { isRejected = true; reasons.push(`Незначні: ${dMi} ≥ Re=${currentPlans.minor.re}`); }
-        } else {
-            const dC2 = parseInt(DOM.defectsCritical2.value) || 0;
-            const dM2 = parseInt(DOM.defectsMajor2.value) || 0;
-            const dMi2 = parseInt(DOM.defectsMinor2.value) || 0;
-            const totC = dC + dC2, totM = dM + dM2, totMi = dMi + dMi2;
-            if (dC >= currentPlans.critical.re1) { isRejected = true; reasons.push(`Критичні (перша вибірка): ${dC} ≥ Re₁=${currentPlans.critical.re1}`); }
-            else if (totC >= currentPlans.critical.re2) { isRejected = true; reasons.push(`Критичні (сумарно): ${totC} ≥ Re₂=${currentPlans.critical.re2}`); }
-            else if (totC <= currentPlans.critical.ac2) { /* прийнято */ }
-            else { reasons.push(`Критичні (сумарно): ${totC} між Ac₂=${currentPlans.critical.ac2} та Re₂=${currentPlans.critical.re2} – відхилено`); isRejected = true; }
-
-            if (!isRejected) {
-                if (dM >= currentPlans.major.re1) { isRejected = true; reasons.push(`Значні (перша вибірка): ${dM} ≥ Re₁=${currentPlans.major.re1}`); }
-                else if (totM >= currentPlans.major.re2) { isRejected = true; reasons.push(`Значні (сумарно): ${totM} ≥ Re₂=${currentPlans.major.re2}`); }
-                else if (totM <= currentPlans.major.ac2) { /* прийнято */ }
-                else { reasons.push(`Значні (сумарно): ${totM} між Ac₂=${currentPlans.major.ac2} та Re₂=${currentPlans.major.re2} – відхилено`); isRejected = true; }
-            }
-            if (!isRejected) {
-                if (dMi >= currentPlans.minor.re1) { isRejected = true; reasons.push(`Незначні (перша вибірка): ${dMi} ≥ Re₁=${currentPlans.minor.re1}`); }
-                else if (totMi >= currentPlans.minor.re2) { isRejected = true; reasons.push(`Незначні (сумарно): ${totMi} ≥ Re₂=${currentPlans.minor.re2}`); }
-                else if (totMi <= currentPlans.minor.ac2) { /* прийнято */ }
-                else { reasons.push(`Незначні (сумарно): ${totMi} між Ac₂=${currentPlans.minor.ac2} та Re₂=${currentPlans.minor.re2} – відхилено`); isRejected = true; }
-            }
-        }
-        if (isRejected) {
-            DOM.decisionResult.innerHTML = `<strong style="color:#ef4444;">❌ ПАРТІЮ ВІДХИЛЕНО</strong><br>${reasons.join('<br>')}
-                <div class="operator-buttons"><button id="confirmRejectBtn" class="danger">Підтвердити відхилення</button></div>`;
-        } else {
-            DOM.decisionResult.innerHTML = `<strong style="color:#10b981;">✅ ПАРТІЮ МОЖНА ПРИЙНЯТИ</strong><br>Дефекти в межах допустимих значень.
-                <div class="operator-buttons"><button id="acceptLotBtn" class="success">✅ Прийняти партію</button>
-                <button id="rejectLotBtn" class="danger">❌ Відхилити партію</button></div>`;
-        }
-    });
-
-    document.getElementById('decisionResult').addEventListener('click', function(e) {
-        if (!e.target.matches('button')) return;
-        const btn = e.target;
-        const dC = parseInt(DOM.defectsCritical.value) || 0;
-        const dM = parseInt(DOM.defectsMajor.value) || 0;
-        const dMi = parseInt(DOM.defectsMinor.value) || 0;
-        if (btn.id === 'confirmRejectBtn') {
-            addToHistory(currentPlans.major, dC, dM, dMi, 'rejected', currentPlans.major.type);
-            DOM.decisionResult.innerHTML = '<strong style="color:#ef4444;">❌ Партію відхилено.</strong>';
-        } else if (btn.id === 'acceptLotBtn') {
-            addToHistory(currentPlans.major, dC, dM, dMi, 'accepted', currentPlans.major.type);
-            DOM.decisionResult.innerHTML = '<strong style="color:#10b981;">✅ Партію прийнято.</strong>';
-        } else if (btn.id === 'rejectLotBtn') {
-            addToHistory(currentPlans.major, dC, dM, dMi, 'rejected', currentPlans.major.type);
-            DOM.decisionResult.innerHTML = '<strong style="color:#ef4444;">❌ Партію відхилено.</strong>';
-        }
-    });
-
-    // ----------------------------- 13. АКТИ -----------------------------
-    function getActHeaderHTML() {
-        let leftHeaderHtml = '';
-        if (actLogoDataUrl) leftHeaderHtml += `<div><img src="${actLogoDataUrl}" style="max-height:70px; margin-bottom:4px;"></div>`;
-        leftHeaderHtml += `<div class="logo">UA.TR.001</div>`;
-        return `
-        <div class="header">
-            <div class="left-block">${leftHeaderHtml}</div>
-            <div class="right-block">
-                <div class="org">Орган з оцінки відповідності<br>ДП «УКРМЕТРТЕСТСТАНДАРТ»<br>вул. Метрологічна, 4, м. Київ, 03143, Україна</div>
-            </div>
-        </div>`;
-    }
-
-    function getActCommonData(fullLot = false) {
-        const number = DOM.actNumber.value.trim();
-        const dateRaw = DOM.actDate.value;
-        const actDate = (dateRaw ? new Date(dateRaw) : new Date()).toLocaleDateString('uk-UA', { day:'numeric', month:'long', year:'numeric' }).replace(' р.', '');
-        const decisionDateRaw = DOM.decisionDate.value;
-        const decisionDate = decisionDateRaw ? new Date(decisionDateRaw).toLocaleDateString('uk-UA', { day:'numeric', month:'long', year:'numeric' }).replace(' р.', '') : '';
-        const decisionNumber = DOM.decisionNumber.value.trim();
-        const company = DOM.actCompany.value.trim();
-        const address = DOM.actAddress.value.trim();
-        const inspector = DOM.actInspector.value.trim();
-        const inspectorPos = DOM.actInspectorPos.value.trim();
-        const applicant = DOM.actApplicant.value.trim();
-        const applicantPos = DOM.actApplicantPos.value.trim();
-        const signOov = DOM.signatoryOov.value.trim() || inspector;
-        const signApp = DOM.signatoryApplicant.value.trim() || applicant;
-        const deviceName = DOM.actDeviceName.value.trim();
-        const deviceType = DOM.actDeviceType.value.trim();
-        const modificationField = DOM.actModification.value.trim();
-        const testLocation = DOM.actTestLocation.value.trim();
-
-        let sampleCount, allSerials, lotSize;
-        if (fullLot && allDataRows.length > 0) {
-            lotSize = allDataRows.length;
-            sampleCount = lotSize;
-            const serialCol = findSerialColumnIndex(currentHeaders);
-            allSerials = allDataRows.map(row => (serialCol !== -1 ? (row[serialCol] || '') : '')).filter(s => s).join(', ');
-        } else {
-            lotSize = DOM.lotSize.value;
-            sampleCount = currentSampleData ? currentSampleData.length : 0;
-            const serialCol = findSerialColumnIndex(currentHeaders);
-            allSerials = currentSampleData?.map(row => (serialCol !== -1 ? (row[serialCol] || '') : '')).filter(s => s).join(', ') || '';
-        }
-
-        return { number, actDate, decisionDate, decisionNumber, company, address, inspector, inspectorPos, applicant, applicantPos, signOov, signApp, deviceName, deviceType, modificationField, testLocation, lotSize, sampleCount, allSerials };
-    }
-
-    function buildModificationTable(fullLot = false) {
-        if (fullLot && allDataRows.length > 0 && currentHeaders.length > 0) {
-            const modCol = findModificationColumnIndex(currentHeaders);
-            const serialCol = findSerialColumnIndex(currentHeaders);
-            const groups = {};
-            allDataRows.forEach(row => {
-                let modVal = (modCol !== -1 ? (row[modCol] || '').trim() : '') || '—';
-                const serial = serialCol !== -1 ? (row[serialCol] || '').trim() : '';
-                if (!groups[modVal]) groups[modVal] = [];
-                groups[modVal].push(serial);
-            });
-            if (Object.keys(groups).length > 0) {
-                let html = '<table class="mod-table" style="width:100%; border-collapse:collapse; margin:16px 0;">';
-                html += '<thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:8px; width: 25%;">Модифікація</th><th style="border:1px solid #cbd5e1; padding:8px;  width:70%;">Заводські номери</th><th style="border:1px solid #cbd5e1; padding:8px; width:5%;">Кількість</th></tr></thead><tbody>';
-                for (let [mod, serials] of Object.entries(groups)) {
-                    html += `<tr><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(mod)}</td><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(serials.join(', '))}</td><td style="border:1px solid #cbd5e1; padding:8px; text-align:center;">${serials.length}</td></tr>`;
-                }
-                html += '</tbody></table>';
-                return html;
-            }
-        }
-        if (modGroups && Object.keys(modGroups).length > 0) {
-            let html = '<table class="mod-table" style="width:100%; border-collapse:collapse; margin:16px 0;">';
-            html += '<thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:8px; width: 25%;">Модифікація</th><th style="border:1px solid #cbd5e1; padding:8px;  width:70%;">Заводські номери</th><th style="border:1px solid #cbd5e1; padding:8px; width:5%;">Кількість</th></tr></thead><tbody>';
-            for (let [mod, serials] of Object.entries(modGroups)) {
-                html += `<tr><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(mod)}</td><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(serials.join(', '))}</td><td style="border:1px solid #cbd5e1; padding:8px; text-align:center;">${serials.length}</td></tr>`;
-            }
-            html += '</tbody></table>';
-            return html;
-        }
-        const d = getActCommonData(false);
-        return `<p><strong>Заводські номери:</strong> ${escapeHtml(d.allSerials)}</p>`;
-    }
-
-    function getActSignatureBlock(role1, name1, role2, name2) {
-        return `
-        <div class="signature-block">
-            <div class="signature-row"><span class="signature-label">${role1}</span><span class="signature-line"></span><span class="signature-name">${escapeHtml(name1)}</span></div>
-            <br><br>
-            <div class="signature-row"><span class="signature-label">${role2}</span><span class="signature-line"></span><span class="signature-name">${escapeHtml(name2)}</span></div>
-        </div>`;
-    }
-
-    function buildProvisionActHTML() {
-        const d = getActCommonData(true);
-        let decisionLine = '';
-        if (d.decisionDate || d.decisionNumber) decisionLine = `<p><strong>відповідно до рішення</strong> від ${d.decisionDate || '________'} № ${d.decisionNumber || '________'}</p>`;
-        const mainTable = `
-        <table style="width:100%; border-collapse:collapse; margin:16px 0;">
-            <tr><th style="width:35%; border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Назва ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceName)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Тип ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceType)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Версія ПЗ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.modificationField)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Кількість наданих зразків (шт.): </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.sampleCount)}</td></tr>
-        </table>`;
-        const modTable = buildModificationTable(true);
-        const extraDocs = DOM.provisionActDocs.value.trim();
-        const extraPack = DOM.provisionActPackaging.value.trim();
-        const extraNotes = DOM.provisionActNotes.value.trim();
-        let extraHtml = '';
-        if (extraDocs) extraHtml += `<p><strong>Супровідні документи:</strong> ${escapeHtml(extraDocs)}</p>`;
-        if (extraPack) extraHtml += `<p><strong>Стан упаковки:</strong> ${escapeHtml(extraPack)}</p>`;
-        if (extraNotes) extraHtml += `<p><strong>Примітки:</strong> ${escapeHtml(extraNotes)}</p>`;
-        return `<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"><title>Акт надання зразків</title>
-        <style>
-            body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 900px; margin: 20px auto; padding: 20px 20px 0 20px; color: #1e293b; line-height: 1.5; }
-            .header { border-bottom: 2px solid #3b82f6; padding-bottom: 10px; margin-bottom: 20px; display: flex; align-items: flex-start; }
-            .left-block { flex-shrink: 0; } .right-block { flex: 1; display: flex; justify-content: center; }
-            .org { text-align: center; font-size: 1rem; }
-            h1 { font-size: 14pt; margin: 12px 0 6px; text-transform: uppercase; text-align: center; }
-            .date-number-row { display: flex; justify-content: space-between; margin: 16px 0; }
-            table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-            th, td { border: 1px solid #cbd5e1; padding: 8px; font-size: 0.9rem; vertical-align: top; }
-            th { background: #f1f5f9; text-align: left; width: 35%; }
-            .signature-block { margin-top: 40px; margin-bottom: 0; }
-            .signature-row { display: flex; align-items: baseline; margin-bottom: 15px; }
-            .signature-label { font-weight: 600; margin-right: 10px; white-space: nowrap; }
-            .signature-line { flex: 1; border-bottom: 1px solid #000; margin: 0 10px; }
-            .signature-name { white-space: nowrap; font-weight: 600; }
-            @page { size: A4; margin: 5mm 10mm 30mm 10mm; @bottom-left { content: "03А-3.10ПР-1.1"; font-size: 0.8rem; } @bottom-center { content: "Сторінка " counter(page) " Сторінок " counter(pages); font-size: 0.8rem; } }
-        </style></head><body>
-        ${getActHeaderHTML()}
-        <h1>АКТ<br>надання зразків</h1><br>
-        <div class="date-number-row"><span><strong>${d.actDate}</strong></span><span><strong>№ ${escapeHtml(d.number)}</strong></span></div><br>
-        <p><strong>На</strong> ${escapeHtml(d.company)}, ${escapeHtml(d.address)}</p>
-        <p><strong>Мною (нами),</strong> ${escapeHtml(d.applicantPos)} ${escapeHtml(d.applicant)}, надано зразки ЗВТ для проведення оцінки відповідності вимогам Технічного регламенту, затвердженого ПКМУ від 13.01.2016 № 94 (Модуль F)</p>
-        ${decisionLine}
-        ${mainTable}
-        ${modTable}
-        ${extraHtml}
-        <p>Зразки опломбовані, ідентифіковані відповідно до вимог.</p>
-        <p><strong>Випробування будуть проведені на виробничій базі</strong> ${escapeHtml(d.testLocation)}</p>
-        ${getActSignatureBlock('Представник заявника (передав)', d.signApp, 'Представник ООВ (прийняв)', d.signOov)}
-        </body></html>`;
-    }
-
-    function buildIdentificationActHTML() {
-        const d = getActCommonData(true);
-        const commission = DOM.commissionMembers.value.trim();
-        const membersText = commission ? `Члени комісії: ${escapeHtml(commission)}` : '';
-        const mainTable = `
-        <table style="width:100%; border-collapse:collapse; margin:16px 0;">
-            <tr><th style="width:35%; border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Назва ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceName)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Тип ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceType)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Версія ПЗ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.modificationField)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Кількість зразків (шт.): </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.sampleCount)}</td></tr>
-        </table>`;
-        const modTable = buildModificationTable(true);
-        const equipo = DOM.identificationActEquipment.value.trim();
-        const resultado = DOM.identificationActResult.value.trim();
-        const observaciones = DOM.identificationActNotes.value.trim();
-        let extraHtml = '';
-        if (equipo) extraHtml += `<p><strong>Обладнання для ідентифікації:</strong> ${escapeHtml(equipo)}</p>`;
-        if (resultado) extraHtml += `<p><strong>Результат перевірки:</strong> ${escapeHtml(resultado)}</p>`;
-        if (observaciones) extraHtml += `<p><strong>Зауваження комісії:</strong> ${escapeHtml(observaciones)}</p>`;
-        return `<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"><title>Акт ідентифікації зразків</title>
-        <style>
-            body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 900px; margin: 20px auto; padding: 20px 20px 0 20px; color: #1e293b; line-height: 1.5; }
-            .header { border-bottom: 2px solid #3b82f6; padding-bottom: 10px; margin-bottom: 20px; display: flex; align-items: flex-start; }
-            .left-block { flex-shrink: 0; } .right-block { flex: 1; display: flex; justify-content: center; }
-            .org { text-align: center; font-size: 1rem; }
-            h1 { font-size: 14pt; margin: 12px 0 6px; text-transform: uppercase; text-align: center; }
-            .date-number-row { display: flex; justify-content: space-between; margin: 16px 0; }
-            table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-            th, td { border: 1px solid #cbd5e1; padding: 8px; font-size: 0.9rem; vertical-align: top; }
-            th { background: #f1f5f9; text-align: left; width: 35%; }
-            .signature-block { margin-top: 40px; margin-bottom: 0; }
-            .signature-row { display: flex; align-items: baseline; margin-bottom: 15px; }
-            .signature-label { font-weight: 600; margin-right: 10px; white-space: nowrap; }
-            .signature-line { flex: 1; border-bottom: 1px solid #000; margin: 0 10px; }
-            .signature-name { white-space: nowrap; font-weight: 600; }
-            @page { size: A4; margin: 5mm 10mm 30mm 10mm; @bottom-left { content: "03А-3.10ПР-1.1"; font-size: 0.8rem; } @bottom-center { content: "Сторінка " counter(page) " Сторінок " counter(pages); font-size: 0.8rem; } }
-        </style></head><body>
-        ${getActHeaderHTML()}
-        <h1>АКТ<br>ідентифікації зразків</h1><br>
-        <div class="date-number-row"><span><strong>${d.actDate}</strong></span><span><strong>№ ${escapeHtml(d.number)}/і</strong></span></div><br>
-        <p><strong>Комісія у складі:</strong></p>
-        <p>Голова комісії – ${escapeHtml(d.signOov)}</p>
-        ${membersText ? `<p>${membersText}</p>` : ''}
-        <p>провела ідентифікацію зразків, наданих ${escapeHtml(d.company)}, за заявкою № ${escapeHtml(d.number)}.</p>
-        <p>Встановлено, що нижченаведені зразки відповідають заявленому типу, маркуванню та комплектності:</p>
-        ${mainTable}
-        ${modTable}
-        ${extraHtml}
-        <p>Результат ідентифікації: <strong>позитивний</strong>. Зразки допускаються до подальших випробувань.</p>
-        <p><strong>Місце ідентифікації:</strong> ${escapeHtml(d.testLocation)}</p>
-        ${getActSignatureBlock('Голова комісії', d.signOov, 'Представник заявника', d.signApp)}
-        </body></html>`;
-    }
-
-    function buildActHTML() {
-        const d = getActCommonData(false);
-        let decisionLine = '';
-        if (d.decisionDate || d.decisionNumber) decisionLine = `<p><strong>відповідно до рішення</strong> від ${d.decisionDate || '________'} № ${d.decisionNumber || '________'}</p>`;
-        const mainTable = `
-        <table style="width:100%; border-collapse:collapse; margin:16px 0;">
-            <tr><th style="width:35%; border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Назва ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceName)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Тип ЗВТ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.deviceType)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Версія ПЗ: </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.modificationField)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Розмір партії (шт.): </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.lotSize)}</td></tr>
-            <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9; text-align:left;">Кількість відібраних зразків (шт.): </th><td style="border:1px solid #cbd5e1; padding:8px;">${escapeHtml(d.sampleCount)}</td></tr>
-        </table>`;
-        const modTable = buildModificationTable(false);
-        const basis = DOM.samplingActBasis.value.trim();
-        const conditions = DOM.samplingActConditions.value.trim();
-        const notes = DOM.samplingActNotes.value.trim();
-        let extraHtml = '';
-        if (basis) extraHtml += `<p><strong>Підстава для відбору:</strong> ${escapeHtml(basis)}</p>`;
-        if (conditions) extraHtml += `<p><strong>Умови відбору:</strong> ${escapeHtml(conditions)}</p>`;
-        if (notes) extraHtml += `<p><strong>Зауваження:</strong> ${escapeHtml(notes)}</p>`;
-        return `<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"><title>Акт відбору зразків</title>
-        <style>
-            body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 900px; margin: 20px auto; padding: 20px 20px 0 20px; color: #1e293b; line-height: 1.5; }
-            .header { border-bottom: 2px solid #3b82f6; padding-bottom: 10px; margin-bottom: 20px; display: flex; align-items: flex-start; }
-            .left-block { flex-shrink: 0; } .right-block { flex: 1; display: flex; justify-content: center; }
-            .org { text-align: center; font-size: 1rem; }
-            h1 { font-size: 14pt; margin: 12px 0 6px; text-transform: uppercase; text-align: center; }
-            .date-number-row { display: flex; justify-content: space-between; margin: 16px 0; }
-            table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-            th, td { border: 1px solid #cbd5e1; padding: 8px; font-size: 0.9rem; vertical-align: top; }
-            th { background: #f1f5f9; text-align: left; width: 35%; }
-            .signature-block { margin-top: 40px; margin-bottom: 0; }
-            .signature-row { display: flex; align-items: baseline; margin-bottom: 15px; }
-            .signature-label { font-weight: 600; margin-right: 10px; white-space: nowrap; }
-            .signature-line { flex: 1; border-bottom: 1px solid #000; margin: 0 10px; }
-            .signature-name { white-space: nowrap; font-weight: 600; }
-            @page { size: A4; margin: 5mm 10mm 30mm 10mm; @bottom-left { content: "03А-3.10ПР-1.1"; font-size: 0.8rem; } @bottom-center { content: "Сторінка " counter(page) " Сторінок " counter(pages); font-size: 0.8rem; } }
-        </style></head><body>
-        ${getActHeaderHTML()}
-        <h1>АКТ<br>відбору зразків</h1><br>
-        <div class="date-number-row"><span><strong>${d.actDate}</strong></span><span><strong>№ ${escapeHtml(d.number)}</strong></span></div><br>
-        <p><strong>На</strong> ${escapeHtml(d.company)}, ${escapeHtml(d.address)}</p>
-        <p><strong>Мною (нами),</strong> ${escapeHtml(d.inspectorPos)} ${escapeHtml(d.inspector)}</p>
-        <p><strong>у присутності</strong> ${escapeHtml(d.applicantPos)} ${escapeHtml(d.applicant)}</p>
-        <p>відібрано зразки ЗВТ, заявлених для проведення оцінки відповідності вимогам Технічного регламенту законодавчо регульованих засобів вимірювальної техніки, затвердженого постановою Кабінету Міністрів України від 13 січня 2016 р. № 94 (Модуль F)</p>
-        ${decisionLine}
-        <p><strong>Метод відбору згідно процедури ПР-3.10/33-02.3:</strong> використовуючи Додаток А ДСТУ ISO 24153:2014 (з застосуванням стратифікованого випадкового відбору, якщо партія складається з декількох модифікацій/виконань в межах одного затвердженого типу ЗВТ) та таблиці вибіркового контролю згідно з ДСТУ ISO 2859-1:2014<br>Seed: ${currentSeed ?? '—'}</p>
-        ${mainTable}
-        ${modTable}
-        ${extraHtml}
-        <p>Зразки ідентифіковані, відповідають заявці.</p>
-        <p><strong>Випробування будуть проведені на виробничій базі</strong> ${escapeHtml(d.testLocation)}</p>
-        ${getActSignatureBlock('Представник ООВ', d.signOov, 'Представник заявника', d.signApp)}
-        </body></html>`;
-    }
-
-    // Обробники кнопок актів
-    document.getElementById('generateActBtn').addEventListener('click', () => {
-        if (!currentSampleData || !currentPlans) return alert('Спочатку сформуйте вибірку.');
-        const win = window.open('', '_blank', 'width=900,height=700');
-        win.document.write(buildActHTML());
-        win.document.close();
-    });
-    document.getElementById('generateProvisionActBtn').addEventListener('click', () => {
-        if (!currentPlans) return alert('Спочатку сформуйте вибірку.');
-        const win = window.open('', '_blank', 'width=900,height=700');
-        win.document.write(buildProvisionActHTML());
-        win.document.close();
-    });
-    document.getElementById('generateIdentificationActBtn').addEventListener('click', () => {
-        if (!currentPlans) return alert('Спочатку сформуйте вибірку.');
-        const win = window.open('', '_blank', 'width=900,height=700');
-        win.document.write(buildIdentificationActHTML());
-        win.document.close();
-    });
-
-    // ----------------------------- 14. ІНШІ ОБРОБНИКИ -----------------------------
-    document.getElementById('generateBtn').addEventListener('click', generateSample);
-    document.getElementById('copySeedBtn').addEventListener('click', () => {
-        navigator.clipboard.writeText(DOM.seed.value).then(() => showToast('Seed скопійовано'));
-    });
-
-    const autoUpdateFields = ['lotSize', 'inspectionLevel', 'planType', 'aqlCritical', 'aqlMajor', 'aqlMinor'];
-    autoUpdateFields.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('change', () => { currentPlans = null; secondSampleGenerated = false; updatePlanPreview(); });
-    });
-
-    DOM.lotSize.addEventListener('change', function() {
-        if (allDataRows.length > 0) {
-            const newN = parseInt(this.value);
-            if (!isNaN(newN) && newN !== allDataRows.length) {
-                if (confirm(`Ви змінили обсяг партії на ${newN}. Це очистить завантажені дані файлу. Продовжити?`)) {
-                    allDataRows = []; currentHeaders = []; currentSampleData = null;
-                    DOM.sampleBody.innerHTML = ''; DOM.fileNameDisplay.textContent = 'Файл не вибрано';
-                    DOM.autoNote.innerHTML = 'Після вибору файлу обсяг партії визначиться автоматично';
-                    DOM.autoNote.style.color = '#64748b';
-                    document.getElementById('csvFile').value = '';
-                    document.getElementById('planCard').classList.add('hidden');
-                    document.getElementById('verifyCard').classList.add('hidden');
-                    document.getElementById('decisionCard').classList.add('hidden');
-                    updatePlanPreview();
-                } else this.value = allDataRows.length;
-            }
-        }
-    });
-
-    document.getElementById('verifyBtn').addEventListener('click', verifySample);
-    document.getElementById('downloadCsvRandomBtn').addEventListener('click', () => exportToCSV(false));
-    document.getElementById('downloadCsvSortedBtn').addEventListener('click', () => exportToCSV(true));
-    document.getElementById('downloadExcelRandomBtn').addEventListener('click', () => exportToExcel(false));
-    document.getElementById('downloadExcelSortedBtn').addEventListener('click', () => exportToExcel(true));
-
-    document.getElementById('actLogo').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (!file) { actLogoDataUrl = null; DOM.actLogoPreview.innerHTML = ''; return; }
-        const reader = new FileReader();
-        reader.onload = ev => { actLogoDataUrl = ev.target.result; DOM.actLogoPreview.innerHTML = `<img src="${ev.target.result}" style="max-height:60px;">`; };
-        reader.readAsDataURL(file);
-    });
-
-    document.getElementById('exportActSettingsBtn').addEventListener('click', exportActSettings);
-    document.getElementById('importActSettingsBtn').addEventListener('click', () => document.getElementById('importActFile').click());
-    document.getElementById('importActFile').addEventListener('change', (e) => {
-        if (e.target.files.length) { importActSettings(e.target.files[0]); e.target.value = ''; }
-    });
-
-    document.getElementById('clearFormBtn').addEventListener('click', () => {
-        DOM.lotIdentifier.value = '25/3/F/41/';
-        DOM.lotSize.value = '500';
-        DOM.aqlCritical.value = '0.65';
-        DOM.aqlMajor.value = '1.0';
-        DOM.aqlMinor.value = '2.5';
-        DOM.inspectionLevel.value = 'II';
-        DOM.planType.value = 'single';
-        const now = new Date();
-        DOM.seed.value = `${String(now.getDate()).padStart(2,'0')}${String(now.getMonth()+1).padStart(2,'0')}${now.getFullYear()}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-        document.getElementById('csvFile').value = '';
-        DOM.fileNameDisplay.textContent = 'Файл не вибрано';
-        DOM.autoNote.innerHTML = 'Після вибору файлу обсяг партії визначиться автоматично';
-        DOM.autoNote.style.color = '#64748b';
-        document.getElementById('planCard').classList.add('hidden');
-        document.getElementById('verifyCard').classList.add('hidden');
-        document.getElementById('decisionCard').classList.add('hidden');
-        currentSampleData = null; currentHeaders = []; currentPlans = null; currentSeed = null;
-        allDataRows = []; secondSampleGenerated = false; modGroups = null;
-        precomputedSecondIndices = null; lastGenerationParams = null;
-        [DOM.defectsCritical, DOM.defectsMajor, DOM.defectsMinor, DOM.defectsCritical2, DOM.defectsMajor2, DOM.defectsMinor2].forEach(el => el.value = 0);
-        DOM.stage2Inputs.style.display = 'none';
-        DOM.decisionResult.innerHTML = '';
-        DOM.sampleBody.innerHTML = '';
-        DOM.verifyResult.innerHTML = '';
-        document.getElementById('verifyCsvFile').value = '';
-        DOM.verifyFileNameDisplay.textContent = 'Файл не вибрано';
-        actLogoDataUrl = null;
-        document.getElementById('actLogo').value = '';
-        DOM.actLogoPreview.innerHTML = '';
-        DOM.decisionDate.value = '';
-        DOM.decisionNumber.value = '';
-        DOM.signatoryOov.value = '';
-        DOM.signatoryApplicant.value = '';
-        fillActDefaults();
-        updatePlanPreview();
-    });
-
-    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-        if (confirm('Очистити всю історію?')) { history = []; saveHistory(); currentMode = 'normal'; updateModeDisplay(); renderHistory(); }
-    });
-
-    document.getElementById('testTrimBtn').addEventListener('click', testTrim);
-    document.getElementById('saveTrimBtn').addEventListener('click', saveTrimSettings);
-
-    document.getElementById('pdfBtn').addEventListener('click', () => {
-        if (history.length === 0) return alert('Немає записів для звіту');
-        const last = history[history.length - 1];
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-        doc.setFontSize(16); doc.text('ISO 2859-1 Inspection Report', 20, 20);
-        doc.setFontSize(11);
-        doc.text(`Date: ${new Date(last.date).toLocaleString('uk-UA')}`, 20, 30);
-        doc.text(`Lot: ${last.lotIdentifier} (N=${last.lotSize})`, 20, 38);
-        doc.text(`Mode: ${last.mode} | Plan: ${last.planType} | Sample n=${last.n}`, 20, 46);
-        doc.text(`Critical: ${last.defectsCritical}`, 20, 54);
-        doc.text(`Major: ${last.defectsMajor}`, 20, 62);
-        doc.text(`Minor: ${last.defectsMinor}`, 20, 70);
-        doc.text(`Decision: ${last.decision.toUpperCase()}`, 20, 78);
-        doc.save(`inspection_${last.id}.pdf`);
-    });
-
-    function fillActDefaults() {
-        const today = new Date().toISOString().slice(0,10);
-        DOM.actDate.value = today;
-        DOM.decisionDate.value = today;
-    }
-
-    (function setDefaultSeed() {
-        const now = new Date();
-        DOM.seed.value = `${String(now.getDate()).padStart(2,'0')}${String(now.getMonth()+1).padStart(2,'0')}${now.getFullYear()}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-    })();
-
-    // Автозбереження форми актів при зміні полів
-    document.querySelectorAll('#actParamsCard input, #actParamsCard textarea').forEach(el => {
-        el.addEventListener('input', autoSaveActForm);
-    });
-
-    fillActDefaults();
-    loadHistory();
-    loadTrimSettings();
-    loadAutoSaveActForm(); // завантажуємо збережені дані актів
-    updateModeDisplay();
-    renderHistory();
-    updatePlanPreview();
-})();
-</script>
-</body>
-</html>
+    return;
+  }
+  const num=id=>Number($(id).value);
+  const d=[0,1,2].map(c=>num('d'+c)),e=[0,1,2].map(c=>num('e'+c));
+  if([...d,...e].some(x=>!Number.isInteger(x)||x<0)) return alert('Кількість дефектів — ціле число ≥ 0');
+  if(d.some((x,c)=>x>S.P[c].n)) return alert('Дефектів більше, ніж перевірених одиниць');
+  const need=S.P.map((p,c)=>!!p.n2&&d[c]>p.ac&&d[c]<p.re);
+  const failed1=S.P.some((p,c)=>d[c]>=p.re);
+  if(need.some(Boolean)&&!failed1&&S.stage===1){
+    S.stage=2;S.n=Math.max(S.n,...S.P.map((p,c)=>need[c]?p.n+p.n2:0));show();
+    $('st2').classList.remove('hidden');
+    $('res').innerHTML='<p class="bad">Потрібна друга вибірка для: '+NAMES.filter((_,c)=>need[c]).join(', ')+'. Номери вказано в таблиці плану.</p>';return;
+  }
+  const bad=S.P.map((p,c)=>d[c]>=p.re||(need[c]&&S.stage===2&&d[c]+e[c]>=p.re2));
+  S.result={d:d.map((x,c)=>need[c]&&S.stage===2?x+e[c]:x),bad};
+  const no=bad.some(Boolean);
+  $('res').innerHTML=(no?'<p class="bad">❌ Партію не прийнято: '+NAMES.filter((_,c)=>bad[c]).join(', ')+'</p>':'<p class="ok">✅ Партію можна прийняти</p>')
+    +'<button id="save">'+(no?'Підтвердити відхилення':'Прийняти партію')+'</button>';
+  $('save').onclick=()=>{
+    if(!S||S.saved)return;S.saved=true;
+    history.push({date:new Date().toISOString(),scheme:'iso',key:S.key,id:S.id,N:S.N,n:S.n,seed:S.seed,sev:S.sev,resub:S.resub,accepted:!no,...S.result});
+    store.set('iso_hist_v3',history);renderHistory();$('save').remove();
+  };
+};
+['failed','d0','d1','d2','e0','e1','e2'].forEach(id=>$(id).oninput=()=>{S&&(S.result=null);$('res').textContent=''});
+
+function renderHistory(){
+  const h=history.filter(x=>!x.resume).slice(-10).reverse();
+  $('hist').innerHTML=h.length?table(['Партія','Постачальник | тип','Дата','Рішення','n','Невідповідні'],
+    h.map(x=>[x.id,x.key,new Date(x.date).toLocaleString('uk-UA'),x.accepted?'Прийнято':'Відхилено',x.n,x.d.join('/')])):'Порожньо';
+}
+function openDoc(title,body){
+  const w=window.open('','_blank');if(!w)return alert('Дозвольте спливаючі вікна');
+  w.document.write('<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"><title>'+title+'</title><style>body{font:11pt/1.45 sans-serif;max-width:900px;margin:20px auto;padding:0 16px}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}h1{font-size:14pt;text-align:center}@page{size:A4;margin:10mm 10mm 20mm}</style></head><body>'+body+'</body></html>');
+  w.document.close();
+}
+$('pdf').onclick=()=>{
+  const x=history.filter(h=>!h.resume).pop();if(!x)return alert('Немає записів');
+  openDoc('Звіт інспекції','<h1>Звіт про вибірковий контроль</h1>'+table(['Показник','Значення'],
+    [['Партія',x.id],['Дата',new Date(x.date).toLocaleString('uk-UA')],['N / перевірено',x.N+' / '+x.n],['Seed',x.seed],['Схема',x.scheme&&x.scheme!=='iso'?'ТР №94, Модуль '+x.scheme+', c = '+x.c:'ДСТУ ISO 2859-1: '+x.sev.map(s=>SEV[s]).join(' / ')],['Невідповідних',x.d.join(' / ')],['Номери невідповідних',(x.failed||[]).join(', ')||'—'],['Рішення',x.accepted?'Прийнято':'Відхилено']]));
+};
+$('clear').onclick=()=>{if(confirm('Очистити журнал? Режими контролю скинуться на нормальний.')){history=[];store.set('iso_hist_v3',history);renderHistory();invalidate()}};
+
+$('seed').value=new Date().toLocaleString('sv').replace(/\D/g,'');
+function exportRows(kind,sorted){
+  if(!S)return;const rows=picked();
+  if(sorted&&S.sc>=0)rows.sort((a,b)=>a[S.sc].localeCompare(b[S.sc],'uk',{numeric:true}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([S.h,...rows]),'Вибірка');
+  const name=(S.id+'_N'+S.N+'_n'+S.n+'_seed'+S.seed).replace(/[^\p{L}\p{N}_-]/gu,'_')+'.'+kind;
+  if(kind==='xlsx')return XLSX.writeFile(wb,name);
+  download('\ufeff'+XLSX.utils.sheet_to_csv(wb.Sheets['Вибірка']),name,'text/csv;charset=utf-8');
+}
+function download(text,name,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const [k,s]=b.dataset.x.split(',');exportRows(k,s==='1')});
+
+$('vfile').onchange=async e=>{
+  const f=e.target.files[0];if(!f||!S)return;
+  try{
+    const [,rows]=await readFile(f);
+    const canon=a=>a.map(r=>r.join('\x01')).sort().join('\x02');
+    $('vres').innerHTML=canon(rows)===canon(picked())?'<p class="ok">✅ Повний збіг із вибіркою за seed</p>':'<p class="bad">❌ Не збігається: у файлі '+rows.length+' рядків, очікується '+picked().length+'</p>';
+  }catch(err){$('vres').textContent='Помилка: '+err.message}
+  e.target.value='';
+};
+for(const id of ['trimS','trimE']){$(id).value=store.get(id,0);$(id).onchange=()=>store.set(id,$(id).value)}
+$('scan').onclick=async()=>{
+  if(scanner){await scanner.clear();scanner=null;return}
+  if(typeof Html5QrcodeScanner==='undefined')return alert('Бібліотека сканера не завантажилась');
+  scanner=new Html5QrcodeScanner('reader',{fps:10,qrbox:250});
+  scanner.render(text=>{
+    if(text===lastScan||!S)return;lastScan=text;
+    const t=text.slice(Number($('trimS').value),text.length-Number($('trimE').value)).trim().toLowerCase();
+    const i=picked().findIndex(r=>String(r[S.sc]).toLowerCase()===t);
+    $('vres').insertAdjacentHTML('afterbegin',i>=0?'<p class="ok">✅ '+esc(t)+' — № '+(i+1)+'</p>':'<p class="bad">❌ '+esc(t)+' — не у вибірці</p>');
+  });
+};
+
+const FIELDS=[['actNumber','Номер акта','25/3/F/41/'],['actDate','Дата акта','','date'],['decisionDate','Рішення від','','date'],['decisionNumber','Рішення №',''],
+['actName','Назва ЗВТ',''],['actType','Тип ЗВТ',''],['actSw','Версія ПЗ','v.1'],['actCompany','Назва підприємства','ТОВ « »'],
+['actAddress','Адреса','вул. , буд. , м. Київ, індекс'],['inspector','ПІБ представника ООВ (родовий)','Горощенко О.О.'],['inspectorPos','Посада представника ООВ','молодшим науковим співробітником'],
+['applicant','ПІБ представника заявника (родовий)','П.І.Б.'],['applicantPos','Посада представника заявника','фахівця з якості'],['signOov','Підписант ООВ','Горощенко О.О.'],['signApp','Підписант заявника','П.І.Б.'],['place','Місце випробувань','ТОВ « », вул. , буд. , м. Київ, індекс']];
+$('act').innerHTML=FIELDS.map(([id,l,v,t])=>'<label>'+l+'<input id="'+id+'" type="'+(t||'text')+'" value="'+esc(v)+'"></label>').join('');
+$('actDate').value=$('decisionDate').value=new Date().toLocaleDateString('sv');
+['actCompany','actType'].forEach(id=>$(id).addEventListener('change',invalidate));
+$('logo').onchange=e=>{const f=e.target.files[0];if(!f){logo='';return}const r=new FileReader();r.onload=()=>logo=r.result;r.readAsDataURL(f)};
+$('expS').onclick=()=>download(JSON.stringify({version:'1.0',logoDataUrl:logo,...Object.fromEntries(FIELDS.map(([id])=>[id,$(id).value]))},null,2),'act_settings.json','application/json');
+$('impS').onchange=async e=>{
+  try{const s=JSON.parse(await e.target.files[0].text());
+    const old={actName:'actDeviceName',actType:'actDeviceType',actSw:'actModification',inspector:'actInspector',inspectorPos:'actInspectorPos',applicant:'actApplicant',applicantPos:'actApplicantPos',signOov:'signatoryOov',signApp:'signatoryApplicant',place:'actTestLocation'};
+    FIELDS.forEach(([id])=>{const v=s[id]??s[old[id]];if(v!==undefined)$(id).value=v});
+    logo=/^data:image\//.test(s.logoDataUrl)?s.logoDataUrl:'';invalidate();
+  }catch(err){alert('Помилка імпорту: '+err.message)}
+  e.target.value='';
+};
+$('mkAct').onclick=()=>{
+  if(!S)return alert('Спочатку сформуйте вибірку');
+  const v=id=>esc($(id).value.trim());
+  const date=id=>$(id).value?new Date($(id).value+'T12:00').toLocaleDateString('uk-UA',{day:'numeric',month:'long',year:'numeric'}).replace(' р.',''):'________';
+  const g=new Map();
+  picked().forEach(r=>{const k=S.col<0?'—':r[S.col]||'—';if(!g.has(k))g.set(k,[]);g.get(k).push(S.sc<0?r[0]:r[S.sc])});
+  openDoc('Акт відбору зразків',(logo?'<img src="'+esc(logo)+'" style="max-height:70px">':'')+'<div>UA.TR.001</div><p style="text-align:center">Орган з оцінки відповідності<br>ДП «УКРМЕТРТЕСТСТАНДАРТ»<br>вул. Метрологічна, 4, м. Київ, 03143, Україна</p><hr><h1>АКТ<br>відбору зразків</h1>'
+  +'<p><b>'+date('actDate')+'</b> <b style="float:right">№ '+v('actNumber')+'</b></p><p><b>На</b> '+v('actCompany')+', '+v('actAddress')+'</p><p><b>Мною (нами),</b> '+v('inspectorPos')+' '+v('inspector')+'</p><p><b>у присутності</b> '+v('applicantPos')+' '+v('applicant')+'</p>'
+  +(S.scheme==='iso'
+    ?'<p>відібрано зразки ЗВТ для вибіркового контролю за альтернативною ознакою згідно з ДСТУ ISO 2859-1:2014</p>'
+    :'<p>відібрано зразки ЗВТ, заявлених для проведення оцінки відповідності вимогам Технічного регламенту законодавчо регульованих засобів вимірювальної техніки, затвердженого постановою Кабінету Міністрів України від 13 січня 2016 р. № 94 (Модуль '+S.scheme+')</p>')
+  +'<p><b>відповідно до рішення</b> від '+date('decisionDate')+' № '+(v('decisionNumber')||'________')+'</p>'
+  +'<p><b>Метод відбору згідно з процедурою ПР-3.10/33-02.3:</b> випадковий відбір за допомогою програмного генератора псевдовипадкових чисел (mulberry32), із пропорційною стратифікацією за модифікаціями за їх наявності. '
+  +(S.scheme==='iso'
+    ?'План контролю за ДСТУ ISO 2859-1:2014: рівень контролю '+S.level+', '+(S.type===1?'одноступеневий':'двоступеневий')+', AQL '+['a0','a1','a2'].map(i=>$(i).value).join(' / ')+' (Critical / Major / Minor).'
+    :'Статистична перевірка відповідності згідно з пунктами '+(S.scheme==='F'?'33–37':'48–52')+' додатка 3 Технічного регламенту: n = '+S.n+', c = '+S.c+'.')
+  +' Seed: '+esc(S.seed)+'</p>'
+  +table(['Показник','Значення'],[['Назва ЗВТ',$('actName').value],['Тип ЗВТ',$('actType').value],['Версія ПЗ',$('actSw').value],['Розмір партії, шт.',S.N],['Відібрано зразків, шт.',S.n]])
+  +table(['Модифікація','Заводські номери','Кількість'],[...g].map(([k,a])=>[k,a.join(', '),a.length]))
+  +'<p>Зразки ідентифіковані, відповідають заявці.</p><p><b>Випробування будуть проведені на виробничій базі</b> '+v('place')+'</p><br><p>Представник ООВ ______________________ '+v('signOov')+'</p><br><p>Представник заявника ______________________ '+v('signApp')+'</p><p><small>03А-3.10ПР-1.1</small></p>');
+};
+mode();renderHistory();
+</script></body></html>
