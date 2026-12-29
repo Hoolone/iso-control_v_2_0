@@ -20,6 +20,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid 
 <label>Обсяг партії N<input type="number" id="N" value="1000" min="2"></label>
 <label>Підстава відбору<select id="basis"><option value="tr">Технічний регламент (постанова КМУ № 94)</option><option value="std">Стандарт ДСТУ ISO 2859-1</option></select></label>
 <div id="trOpts"><label>Модуль оцінки відповідності<select id="module"><option value="F">Модуль F (додаток 3, пп. 33–37)</option><option value="F1">Модуль F1 (додаток 3, пп. 48–52)</option></select></label>
+<label>Таблиці планів<select id="source"><option value="iso">ДСТУ ISO 2859-1 (перевірені на ризики за регламентом)</option><option value="welmec">WELMEC 8.10:2024 (мінімальна вибірка)</option></select></label>
 <p><small>Дозволені процедури для конкретної групи ЗВТ перевірте в додатку 1 регламенту.</small></p></div>
 <div id="isoOpts" class="hidden"><div class="row"><label>AQL Critical<select id="a0"><option value="0">0 (Ac=0)</option><option selected>0.65</option></select></label>
 <label>AQL Major<select id="a1"><option>0.65</option><option selected>1.0</option><option>1.5</option><option>2.5</option></select></label>
@@ -117,6 +118,16 @@ function pAccept(N,M,n,c){
   for(let k=Math.max(0,n-(N-M));k<=Math.min(c,M,n);k++)s+=Math.exp(C(M,k)+C(N-M,n-k)-C(N,n));
   return s;
 }
+/* Найменший план з кодами ISO 2859-1 (не менший за рівень II), що дає обидва ризики ≤ 5 % */
+function trIso(N){
+  for(let i=CODES.indexOf(codeFor(N,'II'));i<CODES.length;i++){
+    const n=Math.min(SIZES[i],N);
+    for(const c of [10,7,5,3,2,1,0]){
+      if(c<n&&pAccept(N,Math.ceil(7*N/100),n,c)<=0.05&&1-pAccept(N,Math.floor(N/100),n,c)<=0.05)return {n,c,code:CODES[i]};
+    }
+  }
+  return {n:N,c:Math.floor(N/100),code:'суцільний'};
+}
 const isTR=()=>$('basis').value==='tr';
 function mode(){$('trOpts').classList.toggle('hidden',!isTR());$('isoOpts').classList.toggle('hidden',isTR());$('isoRes').classList.toggle('hidden',isTR());$('hint').classList.toggle('hidden',isTR());$('trBox').classList.toggle('hidden',!isTR());invalidate()}
 let head=[],data=[],S=null,logo='',scanner=null,lastScan='';
@@ -143,7 +154,7 @@ $('file').onchange=async e=>{
   }catch(err){alert('Помилка читання: '+err.message)}
 };
 $('basis').onchange=mode;
-['module','N','a0','a1','a2','level','ptype','seed','lot','resub'].forEach(id=>$(id).addEventListener('change',invalidate));
+['source','module','N','a0','a1','a2','level','ptype','seed','lot','resub'].forEach(id=>$(id).addEventListener('change',invalidate));
 
 $('gen').onclick=()=>{
   invalidate();
@@ -162,8 +173,8 @@ $('gen').onclick=()=>{
   const base={scheme:isTR()?$('module').value:'iso',N,seed,key,h,rows,sc,col,order:order(rows,col,seed),id:$('lot').value.trim()||'—',resub:$('resub').checked,result:null,saved:false};
   if(isTR()){
     if(sc<0)return alert('У файлі не знайдено колонку заводських номерів');
-    const {n,c}=trPlan(N),a=1-pAccept(N,Math.floor(N/100),n,c),b=pAccept(N,Math.ceil(7*N/100),n,c);
-    S={...base,n,c};
+    const src=$('source').value,{n,c,code}=src==='iso'?trIso(N):trPlan(N),a=1-pAccept(N,Math.floor(N/100),n,c),b=pAccept(N,Math.ceil(7*N/100),n,c);
+    S={...base,n,c,src,code};
     $('plan').innerHTML=table(['N','Вибірка n','Приймальне число c','Бракувальне','Ризик виробника (1 %)','Ризик споживача (7 %)'],[[N,n,c,c+1,(a*100).toFixed(2)+' %',(b*100).toFixed(2)+' %']])
       +'<p>Невідповідна одиниця — така, що не виконує хоча б одну вимогу; рахується один раз. Правила переходу ISO 2859-1 тут не застосовуються.</p>';
     $('failed').value='';$('res').textContent=$('vres').textContent='';$('st2').classList.add('hidden');
@@ -311,7 +322,7 @@ $('mkAct').onclick=()=>{
   +'<p><b>Метод відбору згідно з процедурою ПР-3.10/33-02.3:</b> випадковий відбір за допомогою програмного генератора псевдовипадкових чисел (mulberry32), із пропорційною стратифікацією за модифікаціями за їх наявності. '
   +(S.scheme==='iso'
     ?'План контролю за ДСТУ ISO 2859-1:2014: рівень контролю '+S.level+', '+(S.type===1?'одноступеневий':'двоступеневий')+', AQL '+['a0','a1','a2'].map(i=>$(i).value).join(' / ')+' (Critical / Major / Minor).'
-    :'Статистична перевірка відповідності згідно з пунктами '+(S.scheme==='F'?'33–37':'48–52')+' додатка 3 Технічного регламенту: n = '+S.n+', c = '+S.c+'.')
+    :'Статистична перевірка відповідності згідно з пунктами '+(S.scheme==='F'?'33–37':'48–52')+' додатка 3 Технічного регламенту: n = '+S.n+', c = '+S.c+(S.src==='iso'?' (ДСТУ ISO 2859-1:2014, код '+S.code+')':' (настанова WELMEC 8.10:2024)')+'.')
   +' Seed: '+esc(S.seed)+'</p>'
   +table(['Показник','Значення'],[['Назва ЗВТ',$('actName').value],['Тип ЗВТ',$('actType').value],['Версія ПЗ',$('actSw').value],['Розмір партії, шт.',S.N],['Відібрано зразків, шт.',S.n]])
   +table(['Модифікація','Заводські номери','Кількість'],[...g].map(([k,a])=>[k,a.join(', '),a.length]))
